@@ -160,7 +160,7 @@ function reqList(m){const R=[];
   return R;}
 const unlockedM=m=>reqList(m).every(r=>r.ok||r.soft);
 const readyM=m=>reqList(m).every(r=>r.ok);
-const nextFor=k=>{for(const m of MISSIONS)if(m.giver===k&&!SAVE.done.includes(m.id)&&unlockedM(m))return m;return null;};
+const nextFor=k=>{for(const m of MISSIONS)if(m.giver===k&&!SAVE.done.includes(m.id)&&unlockedM(m))return m;return SAVE.storyDone&&__late.favourFor?__late.favourFor(k):null;}; // after the story, favours (29-afterstory.js)
 
 // --- Missions & Heists board (J)
 const boardEl=$('board'),blistEl=$('blist');let boardTab='s';
@@ -169,7 +169,7 @@ function storyHTML(){const cur=__late.storyNext();
     const li=(id,side)=>{const m=mById(id),d=SAVE.done.includes(id);return `<li class="${d?'y':''}">${d?'✓':'○'} ${m.title}${side?' <i>(side job)</i>':''}</li>`;};
     return `<div class="bc ${fin?'done':live?'live':'lock'}"><div class="bh"><b>CHAPTER ${ch.n} · ${seen?ch.title:'???'}</b><span class="bs">${fin?'DONE ✓':live?'NOW PLAYING':'LOCKED'}</span></div>
       <div class="bd">${seen?ch.sum:'Keep playing to find out what happens.'}</div>${seen?`<ul>${ch.main.map(id=>li(id)).join('')}${(ch.side||[]).map(id=>li(id,1)).join('')}</ul>`:''}
-      ${live?`<div class="bp">▶ ${__late.storyObjective().text}</div>`:''}</div>`;}).join('')+(SAVE.storyDone?'<div class="bd">You finished the story. Every job can still be replayed from the other tabs.</div>':'');}
+      ${live?`<div class="bp">▶ ${__late.storyObjective().text}</div>`:''}</div>`;}).join('')+(SAVE.storyDone?`<div class="bd">You finished the story. Rosie, Dez and the Architect still have favours for you (look for their markers, or call them), and the city has a way of finding you trouble. Every job can still be replayed from the other tabs.<br>Favours done: ${SAVE.stats&&SAVE.stats.favours||0} · Street events: ${SAVE.stats&&SAVE.stats.events||0}</div>`:'');}
 function boardHTML(){
   if(boardTab==='s')return storyHTML();
   const list=MISSIONS.filter(m=>boardTab==='h'?(m.heist||m.prep):!(m.heist||m.prep));
@@ -203,7 +203,7 @@ function startFromBoard(m){const g=GIVERS[m.giver];G.busy=true;$('fade').style.o
 // --- tracker: the current mission's steps, top right
 const trackEl=$('track');let trackTxt='';
 function drawTracker(){let h='';
-  if(MS){const m=MS.def;h=`<div class="tt">${m.heist?'💰 ':m.prep?'🧰 ':'⭐ '}${m.title}</div>`+m.steps.map((s,i)=>i<MS.i?`<div class="ts d">✓ ${s.lab}</div>`:i===MS.i?`<div class="ts c">▶ ${s.text(MS)}</div>`:`<div class="ts">○ ${s.lab}</div>`).join('')+
+  if(MS){const m=MS.def;h=`<div class="tt">${m.icon?m.icon+' ':m.heist?'💰 ':m.prep?'🧰 ':'⭐ '}${m.title}</div>`+m.steps.map((s,i)=>i<MS.i?`<div class="ts d">✓ ${s.lab}</div>`:i===MS.i?`<div class="ts c">▶ ${s.text(MS)}</div>`:`<div class="ts">○ ${s.lab}</div>`).join('')+
     (MS.take?`<div class="tk">Take: $${MS.take.toLocaleString()}</div>`:'')+`<div class="th">J — story & missions</div>`;}
   else if(!SAVE.storyDone&&G.started){const o=__late.storyObjective();if(o)h=`<div class="tt">📖 Chapter ${o.ch.n} · ${o.ch.title}</div><div class="ts c">▶ ${o.text}</div><div class="th">J — story & missions</div>`;}
   if(h!==trackTxt){trackTxt=h;trackEl.innerHTML=h;trackEl.style.display=h?'block':'none';}}
@@ -211,12 +211,12 @@ let MS=null;
 function startMission(def){const sc=def.id+'_in';if(__late.CUTS_ON&&__late.SCENES[sc]&&!SAVE.seen.includes(sc)&&!__late.CUT){G.job=null;__late.playCut(sc,()=>beginMission(def));return;}beginMission(def);}
 function beginMission(def){G.job=null;MS={def,i:-1,refs:{},timer:0};flash((def.heist?'HEIST: ':'')+def.title.toUpperCase(),3);nextStep();}
 function nextStep(){MS.i++;MS.timer=0;if(MS.i>=MS.def.steps.length){passMission();return;}const st=MS.def.steps[MS.i];if(st.init)st.init(MS);}
-function cleanupMission(){for(const c of Object.values(MS.refs))if(c&&c.T){c.keep=0;c.flee=0;c.copCar=c.copCar&&c!==G.car?1:0;c.spawned=true;}MS=null;tgtBeacon.visible=false;G.missionCd=4;G.job=null;G.jobWait=14;}
-function passMission(){const d=MS.def,tot=d.pay+(MS.take||0);__late.feedEvt('mission',d);G.cash+=tot;if(!SAVE.done.includes(d.id))SAVE.done.push(d.id);
-  flash((d.heist?'HEIST':d.prep?'PREP':'MISSION')+' PASSED  +$'+tot.toLocaleString(),4);__late.thud(.25);cleanupMission();__gs.saveGame();
+function cleanupMission(){if(MS.def.onEnd)MS.def.onEnd(MS);for(const c of Object.values(MS.refs))if(c&&c.T){c.keep=0;c.flee=0;c.copCar=c.copCar&&c!==G.car?1:0;c.spawned=true;}MS=null;tgtBeacon.visible=false;G.missionCd=4;G.job=null;G.jobWait=14;}
+function passMission(){const d=MS.def,tot=d.pay+(MS.take||0);__late.feedEvt('mission',d);G.cash+=tot;if(!d.gen&&!SAVE.done.includes(d.id))SAVE.done.push(d.id);if(d.onPass)d.onPass();
+  flash((d.tag||(d.heist?'HEIST':d.prep?'PREP':'MISSION'))+' PASSED  +$'+tot.toLocaleString(),4);__late.thud(.25);cleanupMission();__gs.saveGame();
   const sc=d.id+'_out';if(__late.SCENES[sc]&&!SAVE.seen.includes(sc))__late.queueCut(sc,d.chain?()=>{const n=mById(d.chain);if(n&&!MS)startMission(n);}:null);
   const unlocked=Object.keys(GIVERS).filter(k=>nextFor(k)&&nextFor(k).heist&&k==='H');if(unlocked.length&&d.giver!=='H')G.note='New heist available from The Architect at Harbourfront',G.noteT=8;}
-function failMission(why){flash('MISSION FAILED',2.6);G.note=why+' — go back to the marker to try again';G.noteT=6;cleanupMission();}
+function failMission(why){const ev=MS&&MS.def.event;flash(ev?'MISSED IT':'MISSION FAILED',2.6);G.note=why+(ev?'':' — go back to the marker to try again');G.noteT=6;cleanupMission();}
 function stepMission(dt){
   G.missionCd=(G.missionCd||0)-dt;G.missionHint='';
   G.saveT=(G.saveT||0)+dt;if(G.saveT>8){G.saveT=0;__gs.saveGame();}
@@ -237,7 +237,7 @@ function stepMission(dt){
   if(r){if(st.done)flash(st.done,2);nextStep();return;}
   const t=st.target?st.target(MS):null;tgtBeacon.visible=!!t;if(t)tgtBeacon.position.set(t[0],0,t[1]);MS.tp=t;
   tgtBeacon.scale.x=tgtBeacon.scale.z=1+sin(G.sigT*5)*.1;
-  let txt=`${MS.def.heist?'💰':'⭐'} ${MS.def.title}: ${st.text(MS)}`;
+  let txt=`${MS.def.icon||(MS.def.heist?'💰':'⭐')} ${MS.def.title}: ${st.text(MS)}`;
   if(MS.timer>0){const s=MS.timer|0;txt+=` — ${s/60|0}:${String(s%60).padStart(2,'0')}`;}
   if($('job').textContent!==txt)$('job').textContent=txt;
 }

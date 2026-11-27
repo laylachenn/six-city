@@ -1,7 +1,7 @@
 // Six City — main. One of the game's modules; they load in numbered order (src/game/index.js).
 import './27-gigs.js';
 import * as THREE from 'three';
-import { __gs, later } from './shared.js';
+import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, hsh, landMat, pickStyle, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
@@ -71,7 +71,7 @@ function update(dt){
   for(let k=1;k<peds.length;k++){const p=peds[k];stepPed(p,dt);
     if(outside&&!p.ins&&!p.actor&&!p.gang&&(k+G.frame)%60===0&&hypot(p.x-__gs.FX,p.z-__gs.FZ)>200)placePed(p,70,170);}
   if(CUT)stepCut(dt);
-  else if(!G.menuCam){stepWanted(dt);stepJob(dt);stepMission(dt);stepLife(dt);stepGPS(dt);stepGarage(dt);stepChop(dt);stepPhone(dt);stepGivers();stepHarbour(dt);stepProperty(dt);stepTurf(dt);stepTTC(dt);stepGigs(dt);stepCutPend(dt);}
+  else if(!G.menuCam){stepWanted(dt);stepJob(dt);stepMission(dt);stepLife(dt);stepGPS(dt);stepGarage(dt);stepChop(dt);stepPhone(dt);stepGivers();stepHarbour(dt);stepProperty(dt);stepTurf(dt);stepTTC(dt);stepGigs(dt);stepCutPend(dt);__late.stepAfter?.(dt);}
   if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)msgEl.style.opacity=0;}
   if(!CUT)stepCamera(dt);
   // lighting
