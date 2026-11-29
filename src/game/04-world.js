@@ -79,6 +79,7 @@ function stripInto(gb,p,hw,y,v0,col){ // road-like ribbon; u: 0 left .. 1 right,
     gb.quad([L[i][0],y,L[i][1]],[Rr[i][0],y,Rr[i][1]],[Rr[i+1][0],y,Rr[i+1][1]],[L[i+1][0],y,L[i+1][1]],UP,col||WHITE,[0,va],[1,va],[1,vb],[0,vb]);}}
 // flat ground layers are drawn as decals: no depth writes, pulled toward the camera so they never flicker
 function decalMat(o,layer){return new THREE.MeshStandardMaterial(Object.assign({roughness:.9,polygonOffset:true,polygonOffsetFactor:-layer,polygonOffsetUnits:-4*layer,depthWrite:false},o));}
+const roadMat=m=>{m.defines.SNOW_ROAD='';return m;}; // in winter roads get slush, not a white blanket (src/game/01-core.js)
 function addDecal(geo,mat,layer){const m=new THREE.Mesh(geo,mat);m.renderOrder=layer*10;m.receiveShadow=true;scene.add(m);return m;}
 
 /* --- street graph --- */
@@ -280,7 +281,7 @@ function roadTex(ow,lanes,Wm){
   for(const e of EDGES){const A=NODES[e.a],B=NODES[e.b],ta=min(A.trim,e.L*.5),tb=min(B.trim,e.L*.5);if(e.L-ta-tb<.4)continue;
     stripInto(gbFor(keyOf(e.ow,e.l,e.hw)),(ta||tb)?cutLine(e.p,e.cum,ta,e.L-tb):e.p,e.hw,0,ta);}
   for(const r of MAP.sceneRoads)stripInto(gbFor(keyOf(r.ow,r.l,r.hw)),r.p,r.hw,0,0);
-  for(const [k,gb] of groups){const [ow,l,W]=k.split('|').map(Number);addDecal(gb.geo(),realGround(decalMat({map:roadTex(ow,l,W),roughness:.88},2),'asphalt_02',.9,true),2);}
+  for(const [k,gb] of groups){const [ow,l,W]=k.split('|').map(Number);addDecal(gb.geo(),roadMat(realGround(decalMat({map:roadTex(ow,l,W),roughness:.88},2),'asphalt_02',.9,true)),2);}
 }
 const plainAsphalt=(()=>{const c=cv(256,256);asphaltBase(c.getContext('2d'),256,256,8);return tex(c,true);})();
 { // intersections
@@ -289,7 +290,7 @@ const plainAsphalt=(()=>{const c=cv(256,256);asphaltBase(c.getContext('2d'),256,
     for(const i of n.e){const e=EDGES[i],s=e.a===n.i?min(n.trim,e.L):max(0,e.L-n.trim);edgePt(e,s,_lp);
       pts.push([_lp.x-_lp.tz*e.hw,_lp.z+_lp.tx*e.hw],[_lp.x+_lp.tz*e.hw,_lp.z-_lp.tx*e.hw]);}
     const h=hull(pts);for(let k=1;k<h.length-1;k++){const a=h[0],b=h[k],c=h[k+1];gb.tri([a[0],0,a[1]],[b[0],0,b[1]],[c[0],0,c[1]],UP,WHITE,[a[0]/10,a[1]/10],[b[0]/10,b[1]/10],[c[0]/10,c[1]/10]);}}
-  addDecal(gb.geo(),realGround(decalMat({map:plainAsphalt,roughness:.9},3),'asphalt_02',.9,true),3);
+  addDecal(gb.geo(),roadMat(realGround(decalMat({map:plainAsphalt,roughness:.9},3),'asphalt_02',.9,true)),3);
 }
 // ground kept clear of made-up park trees: lots, playgrounds, pools, track fields
 const NT=new Map(),NTK=100;
@@ -304,7 +305,7 @@ function ntHit(x,z){for(const o of NT.get(floor(x/NTK)+','+floor(z/NTK))||[])if(
       for(const sd of[-1,1]){const ox=x+sx*sd*SW/2,oz=z+sz*sd*SW/2,a=[ox-fx*SD/2,oz-fz*SD/2],b=[ox+fx*SD/2,oz+fz*SD/2];
         g.l.quad([a[0]-sx*lw,0,a[1]-sz*lw],[a[0]+sx*lw,0,a[1]+sz*lw],[b[0]+sx*lw,0,b[1]+sz*lw],[b[0]-sx*lw,0,b[1]-sz*lw],UP,W);}
       const bx=x-fx*(SD/2-.45),bz=z-fz*(SD/2-.45);g.l.quad([bx-sx*.8-fx*.1,0,bz-sz*.8-fz*.1],[bx+sx*.8-fx*.1,0,bz+sz*.8-fz*.1],[bx+sx*.8+fx*.1,0,bz+sz*.8+fz*.1],[bx-sx*.8+fx*.1,0,bz-sz*.8+fz*.1],UP,Y);}}
-  const am=realGround(decalMat({map:plainAsphalt,vertexColors:true,roughness:.9},1.15),'asphalt_02',.9,true),lm=decalMat({vertexColors:true,roughness:.7},1.17);
+  const am=roadMat(realGround(decalMat({map:plainAsphalt,vertexColors:true,roughness:.9},1.15),'asphalt_02',.9,true)),lm=decalMat({vertexColors:true,roughness:.7},1.17);
   for(const t of tiles.values()){const m=addDecal(t.a.geo(),am,1.15);CULL.push({o:m,x:t.x,z:t.z,r2:2400*2400});if(!t.l.empty){const n=addDecal(t.l.geo(),lm,1.17);CULL.push({o:n,x:t.x,z:t.z,r2:700*700});}}}
 { // zebra crosswalks + stop lines at signalised intersections
   const zc=cv(64,8),zg=zc.getContext('2d');zg.fillStyle='#f2f2ee';zg.fillRect(0,0,30,8);
@@ -323,7 +324,7 @@ function ntHit(x,z){for(const o of NT.get(floor(x/NTK)+','+floor(z/NTK))||[])if(
   const gb=new GB(),wire=[];
   for(const l of MAP.tram){for(const off of[-.75,.75])stripInto(gb,offsetLine(l,off),.035,0,0);for(let k=1;k<l.length;k++)wire.push(l[k-1][0],5.9,l[k-1][1],l[k][0],5.9,l[k][1]);}
   for(const l of MAP.rail)for(const off of[-.72,.72])stripInto(gb,offsetLine(l,off),.04,0,0);
-  addDecal(gb.geo(),decalMat({color:0x55585c,metalness:.6,roughness:.45,envMapIntensity:.4},5),5);
+  addDecal(gb.geo(),roadMat(decalMat({color:0x55585c,metalness:.6,roughness:.45,envMapIntensity:.4},5)),5);
   const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));
   scene.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x111214,transparent:true,opacity:.75})));
 }

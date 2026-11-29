@@ -75,7 +75,7 @@ function update(dt){
   if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)msgEl.style.opacity=0;}
   if(!CUT)stepCamera(dt);
   // lighting
-  stepWeather(dt);updateSky(G.time);stepRain(dt);
+  __late.stepWinter?.(dt);stepWeather(dt);updateSky(G.time);stepRain(dt);
   __gs.envTimer+=dt;if(__gs.envTimer>3){__gs.envTimer=0;updateEnv();}
   sun.target.position.set(camT.x,0,camT.z);sun.position.copy(skyU.uSunDir.value).multiplyScalar(700).add(sun.target.position);
   updateWorldLights(dt);stepInteriors(dt);doorHint();stepGuards(dt);stepCrowd(dt);

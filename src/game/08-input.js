@@ -97,6 +97,7 @@ function toggleCar(){
 }
 function stepPlayer(dt){
   if(G.uiOpen){player.amp*=.85;G.focusSpeed=0;return;}
+  if(__late.skateStep?.(dt))return; // on the ice at a winter rink (32-winter.js)
   const p=player,ox=p.x,oz=p.z,fw=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),rt=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
   const fx=sin(__gs.camYaw),fz=cos(__gs.camYaw);let dx=fx*fw-fz*rt,dz=fz*fw+fx*rt;const l=hypot(dx,dz);
   const lock=__late.ARM.w>0&&(__late.ARM.aim||__late.ARM.faceT>0);

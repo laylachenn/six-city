@@ -15,7 +15,8 @@ function full() {
   s.races.won = s.races.total; s.jumps.done = s.jumps.total;
   s.gigs = { trips: 60, best: 20, ratings: Array(20).fill(5) };
   s.stats = { favours: 15, events: 10, robbed: 10, chopped: 5, turfWon: 5, lost5: 1, rides: 5, bizEarned: 50000, subway: 10, streetcar: 5,
-    ferry: 3, photos: 10, meals: 10, clothes: 10, cuts: 3, bjHands: 25, bigWin: 10000, wheel: 3 };
+    ferry: 3, photos: 10, meals: 10, clothes: 10, cuts: 3, bjHands: 25, bigWin: 10000, wheel: 3,
+    skateLaps: 10, snowballs: 15, snowDrive: 5000 };
   return s;
 }
 

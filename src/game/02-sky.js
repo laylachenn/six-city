@@ -3,6 +3,7 @@ import './01-core.js';
 import * as THREE from 'three';
 import { __gs } from './shared.js';
 import { ATM, C3, PI, cos, max, min, renderer, rnd, rpick, rr, scene, sin, smooth, stage } from './01-core.js';
+import * as WI from '../winter.js';
 
 /* ============================== sky ============================== */
 const skyU={uZen:{value:C3(.16,.34,.8)},uHor:{value:C3(.62,.76,.95)},uSun:{value:C3(1,.95,.85)},uCloud:{value:C3(1,1,1)},
@@ -90,21 +91,32 @@ function updateSky(time){
   const o=WX.ovc,r=WX.rain;skyU.uCov.value=WX.cov;skyU.uOvc.value=o;
   sun.intensity*=1-.82*o;hemi.intensity+=o*(.55*wd+.1);hemi.color.lerp(C3(.78,.8,.84).multiplyScalar(wd+.15),o*.6);
   skyU.uCloud.value.multiplyScalar(1-.35*o*wd);skyU.uZen.value.lerp(C3(.42,.46,.52).multiplyScalar(wd*.9+.08),o*.8);skyU.uHor.value.lerp(C3(.6,.63,.68).multiplyScalar(wd*.9+.06),o*.8);
-  scene.fog.color.copy(skyU.uHor.value);scene.fog.density=.00042*(1+o*.5+r*.8);
+  const sn=WX.snow;hemi.intensity+=sn*.25*wd;
+  scene.fog.color.copy(skyU.uHor.value).lerp(C3(.8,.82,.86).multiplyScalar(wd*.85+.1),min(1,sn*.6));scene.fog.density=.00042*(1+o*.5+r*.8+sn*2.2);
   ATM.A[0]=skyU.uSunDir.value.x;ATM.A[1]=skyU.uSunDir.value.y;ATM.A[2]=skyU.uSunDir.value.z;ATM.A[3]=55+o*40;
   const glow=(wd*.32+wt*.9)*(1-o*.85)*(sinE>-.05?1:0);ATM.C[0]=skyU.uSun.value.r;ATM.C[1]=skyU.uSun.value.g*.92;ATM.C[2]=skyU.uSun.value.b*.8;ATM.C[3]=glow;
   ATM.B[1]=r;ATM.B[2]=wd;ATM.B[3]=o;
 }
-/* --- weather: clear → cloudy → rain and back, drifting on its own (Y cycles it by hand). Wetness lags the rain: streets soak in ~30 s and dry over minutes --- */
-const WX={mode:0,cov:.38,ovc:0,rain:0,wet:0,t:0,next:200,manual:0};
-const WXM=[{n:'Clear',cov:.36,ovc:0,rain:0},{n:'Cloudy',cov:.62,ovc:.45,rain:0},{n:'Overcast',cov:.85,ovc:.85,rain:0},{n:'Rain',cov:.95,ovc:1,rain:1},{n:'Storm',cov:1,ovc:1,rain:1.6}];
-{const m=location.search.match(/weather=(\w+)/);if(m){const k=WXM.findIndex(q=>q.n.toLowerCase()===m[1]);if(k>=0){WX.mode=k;Object.assign(WX,{cov:WXM[k].cov,ovc:WXM[k].ovc,rain:WXM[k].rain,wet:WXM[k].rain?1:0,manual:1});}}}
+/* --- weather: clear → cloudy → rain and back, drifting on its own (Y cycles it by hand). Wetness lags the rain: streets soak in ~30 s and dry over minutes.
+   In the cold (src/winter.js) rain comes down as snow, which piles up (WX.cover) and makes the roads slippery (WX.slick). SEASON is kept up to date by
+   src/game/32-winter.js: the in-game day (with the time of day as a fraction) and the season setting from the start screen. --- */
+const WX={mode:0,cov:.38,ovc:0,rain:0,snow:0,wet:0,cover:0,slick:0,t:0,next:200,manual:0};
+const WXM=[{n:'Clear',cov:.36,ovc:0,rain:0},{n:'Cloudy',cov:.62,ovc:.45,rain:0},{n:'Overcast',cov:.85,ovc:.85,rain:0},{n:'Rain',cov:.95,ovc:1,rain:1},{n:'Storm',cov:1,ovc:1,rain:1.6},
+  {n:'Snow',cov:.92,ovc:.95,rain:0,snow:1},{n:'Blizzard',cov:1,ovc:1,rain:0,snow:1.6}];
+const SEASON={day:0,mode:'auto',cold:0,name:'Spring',bare:0,autumn:0,fixed:0};
+{const m=location.search.match(/season=(\w+)/);if(m&&WI.MODES.includes(m[1])){SEASON.mode=m[1];SEASON.fixed=1;}}
+{const m=location.search.match(/weather=(\w+)/);if(m){const k=WXM.findIndex(q=>q.n.toLowerCase()===m[1]);if(k>=0){WX.mode=k;const q=WXM[k];Object.assign(WX,{cov:q.cov,ovc:q.ovc,rain:q.rain,snow:q.snow||0,wet:q.rain?1:0,cover:q.snow?1:0,manual:1});if(q.snow&&!SEASON.fixed)SEASON.mode='winter';}}}
 function setWeather(k){WX.mode=k;WX.t=0;WX.next=rr(150,320);}
-function stepWeather(dt){const T=WXM[WX.mode];WX.t+=dt;
-  if(!WX.manual&&WX.t>WX.next){const c=WX.mode,opts=c===0?[0,1,1]:c===1?[0,2,3]:c===2?[1,3,3]:c===3?[2,4,3]:[3];setWeather(rpick(opts));}
-  const ap=(v,t,rate)=>v+(t-v)*min(1,dt*rate);WX.cov=ap(WX.cov,T.cov,.05);WX.ovc=ap(WX.ovc,T.ovc,.05);WX.rain=ap(WX.rain,T.rain,.12);
+function stepWeather(dt){
+  const sd=SEASON.day,f=WI.foliage(sd,SEASON.mode);SEASON.cold=WI.coldness(sd,SEASON.mode);SEASON.name=WI.seasonOf(sd,SEASON.mode);SEASON.bare=f.bare;SEASON.autumn=f.autumn;
+  WX.t+=dt;
+  if(!WX.manual&&WX.t>WX.next)setWeather(WI.nextWeather(WX.mode,SEASON.cold));
+  if(!WX.manual){const k=WI.settle(WX.mode,SEASON.cold);if(k!==WX.mode)WX.mode=k;} // the season turned under the weather
+  const T=WXM[WX.mode],ap=(v,t,rate)=>v+(t-v)*min(1,dt*rate);WX.cov=ap(WX.cov,T.cov,.05);WX.ovc=ap(WX.ovc,T.ovc,.05);WX.rain=ap(WX.rain,T.rain,.12);WX.snow=ap(WX.snow,T.snow||0,.12);
   WX.wet=WX.rain>.15?min(1,WX.wet+dt/30*WX.rain):max(0,WX.wet-dt/150);
-  ATM.B[0]=__gs.IN?0:WX.wet;}
+  WX.cover=WI.stepCover(WX.cover,WX.snow,T.snow?max(SEASON.cold,.5):SEASON.cold,ATM.B[2]||0,dt);WX.slick=WI.slickness(WX.cover,WX.snow);
+  const out=__gs.IN?0:1;
+  ATM.B[0]=out*WX.wet;ATM.D[0]=out*WX.cover;ATM.D[1]=out*min(1,WX.cover*1.4);ATM.D[2]=SEASON.bare;ATM.D[3]=SEASON.autumn;}
 // rain: 14k streaks in a box that travels with the camera; each falls, wraps, and is stretched along its velocity so it reads as motion blur
 const rainMesh=(()=>{const N=14000,seed=new Float32Array(N*4*3),cor=new Float32Array(N*4*2),idx=new Uint32Array(N*6);
   for(let i=0;i<N;i++){const a=rnd(),b=rnd(),c=rnd();for(let k=0;k<4;k++){seed.set([a,b,c],(i*4+k)*3);cor.set([k&1?1:-1,k>>1],(i*4+k)*2);}idx.set([i*4,i*4+1,i*4+3,i*4,i*4+3,i*4+2],i*6);}
@@ -120,8 +132,26 @@ const rainMesh=(()=>{const N=14000,seed=new Float32Array(N*4*3),cor=new Float32A
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader:`uniform vec3 uCol;varying float vA;varying float vY;void main(){if(vA<.01)discard;gl_FragColor=vec4(uCol*vA*(.3+.7*vY),1.);}`});
   const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=90;o.visible=false;scene.add(o);return o;})();
+// snow: soft round flakes drifting down slowly in a box around the camera, each swaying on its own; a blizzard blows them sideways
+const snowMesh=(()=>{const N=12000,seed=new Float32Array(N*4*3),cor=new Float32Array(N*4*2),idx=new Uint32Array(N*6);
+  for(let i=0;i<N;i++){const a=rnd(),b=rnd(),c=rnd();for(let k=0;k<4;k++){seed.set([a,b,c],(i*4+k)*3);cor.set([k&1?1:-1,k>>1?1:-1],(i*4+k)*2);}idx.set([i*4,i*4+1,i*4+3,i*4,i*4+3,i*4+2],i*6);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(seed,3));g.setAttribute('aC',new THREE.BufferAttribute(cor,2));g.setIndex(new THREE.BufferAttribute(idx,1));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    uniforms:{uT:{value:0},uBox:{value:new THREE.Vector3(36,24,36)},uWind:{value:new THREE.Vector2(.6,.3)},uAmt:{value:0},uCol:{value:new THREE.Color(1,1,1)}},
+    vertexShader:`attribute vec2 aC;uniform float uT,uAmt;uniform vec3 uBox;uniform vec2 uWind;varying float vA;varying vec2 vC;
+      void main(){vec3 sd=position;float spd=.9+sd.z*.8,ph=sd.x*40.;
+        vec3 drift=vec3(uWind.x*uT+sin(uT*.9+ph)*.6,-spd*uT,uWind.y*uT+cos(uT*.7+ph*1.3)*.6);
+        vec3 p=fract(sd+(drift-cameraPosition)/uBox)*uBox-uBox*.5+cameraPosition;
+        vec3 vd=normalize(p-cameraPosition),rt=normalize(cross(vd,vec3(0.,1.,0.)+vec3(1e-4))),up=cross(rt,vd);
+        float sz=.028+sd.y*.03;p+=(rt*aC.x+up*aC.y)*sz;
+        float d=length(p-cameraPosition);vA=step(fract(sd.y*7.31),uAmt*.62)*smoothstep(.8,2.,d)*(1.-smoothstep(12.,18.,d));vC=aC;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float r=1.-smoothstep(.35,1.,length(vC));if(vA<.01||r<.01)discard;gl_FragColor=vec4(uCol,vA*r*.9);}`});
+  const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=90;o.visible=false;scene.add(o);return o;})();
 function stepRain(dt){const u=rainMesh.material.uniforms;u.uT.value+=dt;u.uAmt.value=WX.rain;rainMesh.visible=WX.rain>.03&&!__gs.IN;
-  const day=ATM.B[2];u.uCol.value.setRGB(.5,.53,.58).multiplyScalar(.4+day*1.1);}
+  const day=ATM.B[2];u.uCol.value.setRGB(.5,.53,.58).multiplyScalar(.4+day*1.1);
+  const v=snowMesh.material.uniforms;v.uT.value+=dt;v.uAmt.value=WX.snow;snowMesh.visible=WX.snow>.03&&!__gs.IN;
+  const bl=max(0,WX.snow-1)/.6;v.uWind.value.set(.6+bl*7,.3+bl*3);v.uCol.value.setRGB(.95,.96,1).multiplyScalar(.35+day*.75);}
 
 await stage(.2,'Painting textures');
-export { WX, WXM, dome, hemi, night, setWeather, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky };
+export { SEASON, WX, WXM, dome, hemi, night, setWeather, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky };

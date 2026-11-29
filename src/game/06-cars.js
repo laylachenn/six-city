@@ -7,6 +7,8 @@ import { EDGES, MAP, NODES, PI, R, abs, atan2, ceil, clamp, cos, exp, floor, gro
 import { radialTexture } from './03-textures.js';
 import { PO, _lp, _lq, edgePt, nodesNear, pushOut, walkable } from './04-world.js';
 import { START, lightState } from './05-landmarks.js';
+import { WX } from './02-sky.js';
+import { carFeel } from '../winter.js';
 
 /* ============================== cars ============================== */
 const CT=[
@@ -166,13 +168,14 @@ mkCar(4,START.cx,START.cz,START.cth,'parked',0xb01020);
 function drive(c,thr,st,hb,dt){
   const T=c.T,fx=sin(c.th),fz=cos(c.th),rx=-fz,rz=fx;
   let vf=c.vx*fx+c.vz*fz,vl=c.vx*rx+c.vz*rz;const v0=vf;
+  const F=!c.boat&&WX.slick>.01?carFeel(WX.slick):null,fa=F?F.accel:1,fb=F?F.brake:1,fg=F?F.grip:1; // snow and slush (src/winter.js)
   const ms=min(.55,40/(vf*vf+1));
   c.steer+=(st*ms-c.steer)*min(1,dt*9);
-  if(thr>0){vf+=(vf<-.5?24:T.accel*(1-max(0,vf)/T.maxSpeed))*thr*dt;}
-  else if(thr<0){vf+=(vf>.5?26:T.accel*.7*(1-max(0,-vf)/(T.maxSpeed*.3)))*thr*dt;}
-  vf*=exp(-dt*(thr===0?.4:.03));
-  if(hb)vf-=sign(vf)*min(abs(vf),9*dt);
-  const grip=hb?1.3:T.grip/(1+abs(vf)*.015);
+  if(thr>0){vf+=(vf<-.5?24*fb:T.accel*fa*(1-max(0,vf)/T.maxSpeed))*thr*dt;}
+  else if(thr<0){vf+=(vf>.5?26*fb:T.accel*fa*.7*(1-max(0,-vf)/(T.maxSpeed*.3)))*thr*dt;}
+  vf*=exp(-dt*(thr===0?.4*fb:.03));
+  if(hb)vf-=sign(vf)*min(abs(vf),9*fb*dt);
+  const grip=(hb?1.3:T.grip/(1+abs(vf)*.015))*fg;
   vl*=exp(-grip*dt);
   const yaw=vf/2.7*Math.tan(c.steer)*(hb?1.35:1);
   c.th+=(yaw+c.w)*dt;c.w*=exp(-4*dt);

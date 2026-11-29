@@ -122,7 +122,7 @@ function drawHud(fps){
    else if(WANT.pend)lab='WITNESS CALLING';
    if(lab!==wLab){wLab=lab;hud.wl.textContent=lab;hud.wst.style.display=lab?'block':'none';}
    hud.wb.parentNode.style.display=f<0?'none':'';if(f>=0)hud.wb.style.width=min(100,f*100)+'%';}
-  const h=floor(G.time),mi=floor((G.time-h)*60);hud.clock.textContent=String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');
+  const h=floor(G.time),mi=floor((G.time-h)*60);{const ct=(__late.seasonTag?.()||'')+' '+String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');if(hud.clock.textContent!==ct)hud.clock.textContent=ct;}
   hud.hpb.style.width=max(0,G.hp)+'%';{const a=G.armor||0;hud.arw.style.display=a>0?'block':'none';if(a>0)hud.arb.style.width=a+'%';}
   if(G.car){hud.br.style.display='';hud.spd.textContent=round(abs(G.car.speed)*3.6);hud.veh.textContent=G.car.T.name+(G.car.hp<=0?' — wrecked':'');hud.chb.style.width=G.car.hp+'%';hud.chb.style.background=G.car.hp<35?'#ff7a3d':'';}
   else hud.br.style.display='none';
@@ -137,6 +137,7 @@ function drawHud(fps){
   if(!hint&&G.ttcHint)hint=G.ttcHint;
   if(!hint&&G.ferryHint)hint=G.ferryHint;
   if(!hint&&G.lifeHint)hint=G.lifeHint;
+  if(!hint&&G.winterHint)hint=G.winterHint;
   if(!hint&&G.missionHint)hint=G.missionHint;
   if(hintEl.textContent!==hint)hintEl.textContent=hint;
   const pg='MISSIONS '+SAVE.done.length+'/'+MISSIONS.length;if(hud.prog.textContent!==pg)hud.prog.textContent=pg;

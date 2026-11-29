@@ -14,7 +14,7 @@ const NPED=38,NCOP=8;
 const SKIN=[0xf1c7a4,0xd9a57e,0xb07a52,0x7c5236,0x5a3a26,0xe8b894],SHIRT=[0xd9d9d9,0x2b2f3a,0x9c2f2f,0x2f5d9c,0x3b7d4f,0xd8b23a,0x7a4a8c,0x1c1c1e,0xc76b3a,0x5f8fa8],PANTS=[0x1d2430,0x2a2a2c,0x3b4a66,0x4a3f33,0x55585e,0x1a1a1a];
 const HAIRC=[0x1a1410,0x1a1410,0x3b2618,0x6b4423,0xc9a24a,0x8a2f1e,0xf2f2f2,0xff7eb6,0x6fd6e8,0x9b6bff,0x2e3a8c],JACKET=[0xf4efe6,0x20242c,0xff5a6e,0x36c9c0,0xffc93c,0x7c5cff,0x2f6bff,0xe98ac0],ACCENT=[0xff5c7a,0x3df2d0,0xffe14d,0xb48cff,0xffffff,0xff9a3d],SHOE=[0xffffff,0xffffff,0x1b1b1f,0xff8fb3,0xd8362f,0x38c8c0];
 const P_MAX=NPED+1+NCOP,PIMS=[];
-function pim(geo,mat,per,shadow){const im=new THREE.InstancedMesh(geo,mat,P_MAX*(per||1));im.count=0;im.n=0;im.frustumCulled=false;im.castShadow=shadow!==false;im.receiveShadow=true;scene.add(im);PIMS.push(im);return im;}
+function pim(geo,mat,per,shadow){mat.defines=Object.assign(mat.defines||{},{NO_SNOW:''});const im=new THREE.InstancedMesh(geo,mat,P_MAX*(per||1));im.count=0;im.n=0;im.frustumCulled=false;im.castShadow=shadow!==false;im.receiveShadow=true;scene.add(im);PIMS.push(im);return im;}
 const put=(im,m,col)=>{im.setMatrixAt(im.n,m);if(col)im.setColorAt(im.n,col);im.n++;};
 const V2=(x,y)=>new THREE.Vector2(x,y);
 const tint=(g,c)=>{const n=g.attributes.position.count,a=new Float32Array(n*3);for(let k=0;k<n;k++)a.set(c,k*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;};

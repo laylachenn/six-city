@@ -303,11 +303,14 @@ const bbMat=new THREE.MeshBasicMaterial({map:bbTex,side:THREE.DoubleSide});
 }
 let bbTimer=0;
 // Nathan Phillips Square: reflecting pool, arches and the 3D TORONTO sign
+// RINKS: reflecting pools that freeze into skating rinks in winter (src/game/32-winter.js)
+const RINKS=[];
 let signMat=null;
 if(LM['Nathan Phillips Square']){
   const P=LM['Nathan Phillips Square'].p,xs=P.map(q=>q[0]),zs=P.map(q=>q[1]),x0=min(...xs),x1=max(...xs),z0=min(...zs),z1=max(...zs),cx=(x0+x1)/2;
   const pw=min(64,(x1-x0)*.5),pd=min(26,(z1-z0)*.24),pz=z1-pd/2-14;
   const pool=new THREE.Mesh(new THREE.PlaneGeometry(pw,pd).rotateX(-PI/2),waterMat.clone());pool.position.set(cx,.06,pz);scene.add(pool);
+  RINKS.push({name:'Nathan Phillips Square',pool,cx,cz:pz,w:pw,d:pd,side:(x1-x0-pw)/2,tree:1});
   const rim=new THREE.MeshStandardMaterial({color:0xcfcac0,roughness:.8});
   for(const [w,d,x,z] of[[pw+1.2,.6,cx,pz-pd/2],[pw+1.2,.6,cx,pz+pd/2],[.6,pd,cx-pw/2,pz],[.6,pd,cx+pw/2,pz]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.45,d),rim);b.position.set(x,.22,z);b.receiveShadow=true;scene.add(b);}
   for(const k of[-1,0,1]){const a=new THREE.Mesh(new THREE.TorusGeometry(min(7,pd/2),.32,8,24,PI),new THREE.MeshStandardMaterial({color:0xe2ded6,roughness:.7}));a.rotation.y=PI/2;a.position.set(cx+k*pw*.3,0,pz);a.castShadow=true;scene.add(a);}
@@ -347,13 +350,13 @@ if(LM.brickworks){const[cx,cz]=LM.brickworks.c,H=40,c=cv(256,1024),g=c.getContex
   const ch=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.6,H,20,1,true),new THREE.MeshStandardMaterial({map:t,roughness:.95,side:THREE.DoubleSide}));ch.position.set(x,H/2,z);ch.castShadow=true;scene.add(ch);
   const cap=new THREE.Mesh(new THREE.TorusGeometry(1.75,.3,6,20).rotateX(PI/2),new THREE.MeshStandardMaterial({color:0x4a2219,roughness:.9}));cap.position.set(x,H,z);scene.add(cap);addCircle(x,z,2.7);}
 function poolAt(cx,cz,w,d,th){const g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=th||0;
-  const pool=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-PI/2),waterMat.clone());pool.position.y=.06;g.add(pool);
+  const pool=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-PI/2),waterMat.clone());pool.position.y=.06;g.add(pool);g.pool=pool;
   const rim=new THREE.MeshStandardMaterial({color:0xd6d1c7,roughness:.8});
   for(const [bw,bd,x,z] of[[w+1.2,.6,0,-d/2],[w+1.2,.6,0,d/2],[.6,d,-w/2,0],[.6,d,w/2,0]]){const b=new THREE.Mesh(new THREE.BoxGeometry(bw,.45,bd),rim);b.position.set(x,.22,z);b.receiveShadow=true;g.add(b);}
-  scene.add(g);}
+  scene.add(g);return g;}
 // Mel Lastman Square: the big reflecting pool that turns into a skating rink in winter
 if(LM['Mel Lastman Square']){const P=LM['Mel Lastman Square'].p,[cx,cz]=LM['Mel Lastman Square'].c;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}
-  if(!solidAt(cx,1,cz))poolAt(cx,cz,min(46,(x1-x0)*.45),min(30,(z1-z0)*.35));}
+  if(!solidAt(cx,1,cz)){const w=min(46,(x1-x0)*.45),d=min(30,(z1-z0)*.35),g=poolAt(cx,cz,w,d);RINKS.push({name:'Mel Lastman Square',pool:g.pool,cx,cz,w,d,side:0});}}
 // Aga Khan Park: five reflecting pools in a row between the museum and the Ismaili Centre
 if(LM.agakhan&&LM.ismaili){const[a0,a1]=LM.agakhan.c,[b0,b1]=LM.ismaili.c,dx=b0-a0,dz=b1-a1,L=hypot(dx,dz),th=atan2(dx,dz);
   if(L>40&&L<400)for(let k=0;k<5;k++){const t=.3+k*.1,x=a0+dx*t,z=a1+dz*t;if(!solidAt(x,1,z))poolAt(x,z,10,L*.075,th);}}
@@ -476,7 +479,7 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a);
     g.strokeStyle='rgba(20,35,12,.35)';g.lineWidth=.8;g.beginPath();g.moveTo(-sz,0);g.lineTo(sz,0);g.stroke();g.restore();}
   g.strokeStyle='rgba(60,45,30,.8)';g.lineWidth=2;for(let k=0;k<14;k++){const an=r()*6.283;g.beginPath();g.moveTo(256,256);g.lineTo(256+cos(an)*rv(80,200),256+sin(an)*rv(80,200));g.stroke();}
   const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;lt.anisotropy=8;
-  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.5,roughness:.75,side:THREE.DoubleSide,vertexColors:true});
+  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.5,roughness:.75,side:THREE.DoubleSide,vertexColors:true});leafMat.defines.LEAFY='';
   leafMat.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -551,7 +554,7 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
   const core=new THREE.IcosahedronGeometry(.95,0),cu=core.attributes.uv;for(let k=0;k<cu.count;k++)cu.setXY(k,.5,.5);cp.push(core.toNonIndexed());
   const cg=mergeGeometries(cp.map(q=>q.index?q.toNonIndexed():q)),cpp=cg.attributes.position,cn=cg.attributes.normal,nv=new THREE.Vector3();
   for(let k=0;k<cpp.count;k++){nv.set(cpp.getX(k),cpp.getY(k)+.7,cpp.getZ(k)).normalize();cn.setXYZ(k,nv.x,nv.y,nv.z);}
-  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});
+  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});leafMat.defines.LEAFY='';
   const farCanopy=new THREE.IcosahedronGeometry(2.1,0),farMat=new THREE.MeshStandardMaterial({color:0x2c5223,roughness:1,flatShading:true});
   const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,m:trunkOnly?mat4(t.x,y+1.4*t.s,t.z,hsh(t.z,t.x)*6,t.s):mat4(t.x,y+4.3*t.s,t.z,hsh(t.z,t.x)*6,t.s*1.1,t.s,t.s*1.1),c:trunkOnly?null:C3(g2*.9,g2,g2*.8)};});
   chunkedInstanced(trunkGeo,trunkMat,treeItems(TREES,true),false,380,TREE_NEAR);
@@ -693,4 +696,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };

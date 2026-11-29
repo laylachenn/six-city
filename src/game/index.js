@@ -1,2 +1,2 @@
 // Six City: loads the game modules in order (each one imports the one before it).
-import './31-races.js';
+import './32-winter.js';

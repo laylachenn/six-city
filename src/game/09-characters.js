@@ -102,7 +102,7 @@ async function loadRB(){
       if(o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=o.receiveShadow=true;
         o.material=[].concat(o.material).map(m=>{const pre=m.name.split('_')[0],part=/opacity/.test(m.name)?'opacity':/head/.test(m.name)?'head':'body';
           if(part==='opacity')return new THREE.MeshStandardMaterial({map:tx(pre+'_opacity_color.png',true),alphaTest:.42,side:THREE.DoubleSide,roughness:.6});
-          return new THREE.MeshStandardMaterial({map:tx(`${pre}_${part}_color.jpg`,true),normalMap:tx(`${pre}_${part}_normal.jpg`,false),roughness:part==='head'?.55:.8,metalness:0});});
+          const sm=new THREE.MeshStandardMaterial({map:tx(`${pre}_${part}_color.jpg`,true),normalMap:tx(`${pre}_${part}_normal.jpg`,false),roughness:part==='head'?.55:.8,metalness:0});sm.defines.NO_SNOW='';return sm;});
         if(o.material.length===1)o.material=o.material[0];}});
     wrap.updateMatrixWorld(true);const bones={};wrap.traverse(o=>{if(o.isBone)bones[o.name]=o;});
     const qw=o=>o.getWorldQuaternion(new THREE.Quaternion()),pw=n=>bones[n].getWorldPosition(new THREE.Vector3());

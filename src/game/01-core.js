@@ -49,14 +49,15 @@ addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight,false);ca
 const MAXANISO=renderer.capabilities.getMaxAnisotropy();
 /* ============================== atmosphere: height fog with sun glow (aerial perspective) + rain-wet streets, in every built-in material ==============================
    Three float arrays are shared by reference by every material (UniformsUtils.clone keeps typed arrays as-is), so one write a frame reaches all of them.
-   uAtA = sun direction xyz, haze scale height · uAtB = wetness, rain, daylight, overcast · uAtC = sun glow colour rgb, glow strength */
-const ATM={A:new Float32Array([0,1,0,70]),B:new Float32Array(4),C:new Float32Array(4)};
-for(const k of['standard','physical','basic','lambert','phong','toon','matcap','points','sprite'])if(THREE.ShaderLib[k])Object.assign(THREE.ShaderLib[k].uniforms,{uAtA:{value:ATM.A},uAtB:{value:ATM.B},uAtC:{value:ATM.C}});
+   uAtA = sun direction xyz, haze scale height · uAtB = wetness, rain, daylight, overcast · uAtC = sun glow colour rgb, glow strength
+   uAtD = the season (src/winter.js): snow on the ground, slush on the roads, leaves gone, leaves turned */
+const ATM={A:new Float32Array([0,1,0,70]),B:new Float32Array(4),C:new Float32Array(4),D:new Float32Array(4)};
+for(const k of['standard','physical','basic','lambert','phong','toon','matcap','points','sprite'])if(THREE.ShaderLib[k])Object.assign(THREE.ShaderLib[k].uniforms,{uAtA:{value:ATM.A},uAtB:{value:ATM.B},uAtC:{value:ATM.C},uAtD:{value:ATM.D}});
 {const SC=THREE.ShaderChunk;
 SC.fog_pars_vertex='#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogW;\n#endif';
 SC.fog_vertex='#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogW=transpose(mat3(viewMatrix))*(mvPosition.xyz-viewMatrix[3].xyz);\n#endif';
 SC.fog_pars_fragment=`#ifdef USE_FOG
-uniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogW;uniform vec4 uAtA,uAtB,uAtC;
+uniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogW;uniform vec4 uAtA,uAtB,uAtC,uAtD;
 #ifdef FOG_EXP2
 uniform float fogDensity;
 #else
@@ -79,23 +80,47 @@ SC.fog_fragment=`#ifdef USE_FOG
  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uAtC.rgb*sg,fogFactor);}
 #endif`;
 // wet streets: flat ground goes darker and glossy, with puddles that turn into mirrors of the sky
+// snow: anything facing up turns white in drifts (roads, marked SNOW_ROAD, get grey slush with dark wet wheel paths instead); NO_SNOW opts out
 SC.lights_physical_fragment+=`
 #ifdef USE_FOG
 
 #ifndef USE_ALPHATEST
-if(uAtB.x>.001){vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+if(uAtB.x>.001||uAtD.x>.001){vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
 #ifdef FLAT_SHADED
  float ny=dot(normal,upV);
 #else
  float ny=dot(normalize(vNormal),upV);
 #endif
 
- float flatG=smoothstep(.8,.97,ny),pud=smoothstep(.55,.75,atmN(vFogW.xz*.09)*.75+atmN(vFogW.xz*.45)*.35)*smoothstep(.3,1.,uAtB.x);
+ float flatG=smoothstep(.8,.97,ny);
+ if(uAtB.x>.001){float pud=smoothstep(.55,.75,atmN(vFogW.xz*.09)*.75+atmN(vFogW.xz*.45)*.35)*smoothstep(.3,1.,uAtB.x);
  float w=uAtB.x*(flatG*.9+.25);
  material.diffuseColor*=1.-.5*w-.25*pud*flatG;
  material.roughness=mix(material.roughness,mix(.38,.05,pud),uAtB.x*flatG);material.roughness=max(material.roughness,.045);}
+#ifndef NO_SNOW
+ if(uAtD.x>.001){float sn=atmN(vFogW.xz*.31)*.6+atmN(vFogW.xz*2.3)*.28+atmN(vFogW.xz*9.)*.12,up=smoothstep(.45,.9,ny);
+#ifdef SNOW_ROAD
+  float s=up*uAtD.x*smoothstep(.42,.72,sn+uAtD.y*.18-.1)*.85;
+  material.diffuseColor*=1.-.35*uAtD.y*(1.-s);material.roughness=mix(material.roughness,.22,uAtD.y*(1.-s));
+  material.diffuseColor=mix(material.diffuseColor,vec3(.5,.52,.55),s);material.roughness=mix(material.roughness,.6,s);
+#else
+  float s=up*smoothstep(.0,.35,uAtD.x*1.25-(1.-sn)*.55)*(.55+.45*flatG);
+  material.diffuseColor=mix(material.diffuseColor,vec3(.86,.89,.94),s);material.roughness=mix(material.roughness,.72,s);material.specularColor=mix(material.specularColor,vec3(.04),s);
 #endif
-#endif`;}
+ }
+#endif
+}
+#endif
+#endif`;
+// trees through the year: leaves turn (each tree its own way, yellow to red) and then drop, leaving the odd clump with snow on it
+SC.alphatest_fragment=`#if defined(LEAFY)&&defined(USE_FOG)
+{float tr=atmH(floor(vFogW.xz/7.)),lh=atmH(floor(vFogW.xz*1.6)+floor(vFogW.y*1.6)*7.1);
+ if(lh<uAtD.z*(tr<.12?0.:.92))discard;
+ vec3 fc=mix(vec3(.95,.62,.12),vec3(.78,.16,.06),tr)*(.6+.8*dot(diffuseColor.rgb,vec3(.33)));
+ diffuseColor.rgb=mix(diffuseColor.rgb,fc,uAtD.w*(tr<.12?0.:1.)*smoothstep(.0,.6,uAtD.w+lh*.4-.2));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.94),uAtD.x*smoothstep(.5,.9,lh)*.8);}
+#endif
+`+SC.alphatest_fragment;}
 /* ============================== graphics mode: Classic (painted textures) or Realistic (photo-scanned CC0 materials + models from Poly Haven) ============================== */
 const GFX=(()=>{const m=location.search.match(/gfx=(\w+)/);if(m)return m[1];try{return localStorage.getItem('sixcity-gfx')||'classic';}catch(e){return 'classic';}})();
 const RT={}; // real textures, keyed by Poly Haven id

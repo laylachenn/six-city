@@ -181,7 +181,9 @@ body.menu #hud{opacity:0}
 #start .menu button.go.wait{background:rgba(244,245,247,.14);color:var(--fg);box-shadow:none;cursor:progress}
 #start .menu button.go.wait kbd{display:none}
 #start .foot{position:absolute;left:var(--mx);right:var(--mx);bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;font-size:11px;color:var(--mute)}
+#start .segs{display:flex;flex-direction:column;gap:10px}
 #start .seg{display:flex;align-items:center;gap:12px}
+#start .seg span{min-width:74px}
 #start .seg span{letter-spacing:.24em;text-transform:uppercase;font-weight:600;font-size:10px}
 #start .seg div{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
 #start .seg button{all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;color:var(--mute);transition:background .2s,color .2s}
@@ -275,3 +277,8 @@ body.photo #ach,body:has(#board[style*="block"]) #ach,body:has(#bigmap[style*="b
 .cp-row small{display:block;font-weight:500;font-size:11px;opacity:.7}.cp-row em{font-style:normal;font-size:11px;opacity:.8;white-space:nowrap;padding-top:1px}
 .cp-row i{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);font:900 11px Inter;font-style:normal;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .cp-row.y i{background:#ffd23f;color:#1a1400;box-shadow:none}.cp-row.y em{color:#ffd23f;opacity:1}
+
+/* a snowball to the face (src/game/32-winter.js) */
+#splat{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(circle at 46% 52%,rgba(255,255,255,.95) 0,rgba(244,248,255,.85) 9%,rgba(240,246,255,.35) 17%,transparent 26%),radial-gradient(circle at 56% 44%,rgba(255,255,255,.8) 0,transparent 7%),radial-gradient(circle at 40% 60%,rgba(255,255,255,.7) 0,transparent 5%)}
+#splat.on{animation:splat 1.8s ease-out forwards}
+@keyframes splat{0%{opacity:1;transform:scale(.9)}15%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.04) translateY(30px)}}

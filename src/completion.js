@@ -15,6 +15,7 @@ export const CATS = [
   { id: 'wheels', name: 'Wheels', icon: '🏁' },
   { id: 'money', name: 'Money', icon: '💼' },
   { id: 'city', name: 'City life', icon: '🏙️' },
+  { id: 'winter', name: 'Winter', icon: '❄️' },
   { id: 'casino', name: 'The Lucky Six', icon: '🎰' },
 ];
 
@@ -58,6 +59,10 @@ export const GOALS = [
   { id: 'clothes', cat: 'city', w: 1, name: 'Fresh Fit', desc: 'Buy 10 pieces of clothing', need: 10, have: s => st(s, 'clothes') },
   { id: 'cuts', cat: 'city', w: 1, name: 'New Look', desc: 'Get 3 haircuts or colours', need: 3, have: s => st(s, 'cuts') },
 
+  { id: 'skate', cat: 'winter', w: 1, name: 'Rink Rat', desc: 'Skate 10 laps of a rink in winter', need: 10, have: s => st(s, 'skateLaps') },
+  { id: 'snowballs', cat: 'winter', w: 1, name: 'Snowball Fight', desc: 'Hit 15 people with snowballs', need: 15, have: s => st(s, 'snowballs') },
+  { id: 'snowdrive', cat: 'winter', w: 1, name: 'Winter Tires', desc: 'Drive 5 km on snowy streets', need: 5000, have: s => st(s, 'snowDrive') },
+
   { id: 'hands', cat: 'casino', w: 1, name: 'Card Counter', desc: 'Play 25 hands of blackjack', need: 25, have: s => st(s, 'bjHands') },
   { id: 'bigwin', cat: 'casino', w: 2, name: 'High Roller', desc: 'Win ◆10,000 in one go', need: 10000, have: s => st(s, 'bigWin') },
   { id: 'wheel', cat: 'casino', w: 1, name: 'Feeling Lucky', desc: 'Spin the Lucky Wheel 3 times', need: 3, have: s => st(s, 'wheel') },
@@ -99,6 +104,7 @@ export function sheet(s) {
 export function label(r) {
   if (r.need <= 1) return r.done ? 'Done' : r.need ? 'Not yet' : '—';
   const f = v => Math.floor(v).toLocaleString('en-US');
+  if (r.id === 'snowdrive') return `${(Math.floor(r.have / 100) / 10).toFixed(1)} / ${r.need / 1000} km`;
   if (r.id === 'takings') return `$${f(r.have)} / $${f(r.need)}`;
   if (r.id === 'bigwin') return `◆${f(r.have)} / ◆${f(r.need)}`;
   return `${f(r.have)} / ${f(r.need)}`;

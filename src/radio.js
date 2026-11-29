@@ -145,7 +145,7 @@ export function songAt(st, t) {
 }
 
 /* ============================== DJs ==============================
-   ctx: { hood, place, time (hour 0-24), weather ('Clear', 'Rain'...), heat (wanted stars 0-6), feed (latest Lookout post text) } */
+   ctx: { hood, place, time (hour 0-24), weather ('Clear', 'Rain', 'Snow'...), heat (wanted stars 0-6), feed (latest Lookout post text) } */
 const fill = (t, ctx) => t.replace(/\{(\w+)\}/g, (_, k) => ctx[k] ?? '');
 const partOfDay = h => h < 5 ? 'late night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
 const WEATHER_LINE = {
@@ -154,6 +154,8 @@ const WEATHER_LINE = {
   Overcast: ['Proper grey sky over the six today.', 'Overcast, the classic Toronto look.'],
   Rain: ['Rain coming down, so watch those streetcar tracks.', 'It is wet out there. Leave some room on the Gardiner.'],
   Storm: ['Big storm over the city. Maybe pull over somewhere dry.', 'Thunder over the lake right now. Stay safe out there.'],
+  Snow: ['Snow coming down across the city. Winter tires, people.', 'Proper snow out there. The ploughs are on the main roads, side streets not so much.', 'Snowing on the six. Somebody is building a snowman at Nathan Phillips right now, guaranteed.'],
+  Blizzard: ['Whiteout conditions on the DVP. If you do not have to drive, do not.', 'Blizzard over the lake. Brake early, everybody, and I mean early.'],
 };
 const HEAT_LINE = [null,
   ['Hearing a few sirens around {hood}.', 'Somebody is having a day in {hood}.'],
