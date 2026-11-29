@@ -28,7 +28,7 @@ try{PH.feed=JSON.parse(localStorage.getItem('sixcity-feed')||'[]');}catch(_){}
 const phSave=()=>{if(TEST)return;try{localStorage.setItem('sixcity-feed',JSON.stringify(PH.feed.slice(0,30)));}catch(_){}try{localStorage.setItem('sixcity-photos',JSON.stringify(PH.photos));}catch(_){flash('PHONE STORAGE FULL — DELETE SOME PHOTOS',2);}};
 const phEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clockStr=()=>{const h=floor(G.time),m=floor((G.time-h)*60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');};
-const APPS=[['contacts','👥','Contacts'],['map','🗺️','Map'],['camera','📷','Camera'],['photos','🖼️','Photos'],['lookout','📣','Lookout'],['gigs','💼','Gigs'],['property','🏢','Property'],['stats','📊','Stats']];
+const APPS=[['contacts','👥','Contacts'],['map','🗺️','Map'],['camera','📷','Camera'],['photos','🖼️','Photos'],['lookout','📣','Lookout'],['gigs','💼','Gigs'],['property','🏢','Property'],['stats','📊','Stats'],['hundred','🏆','100%']];
 function openPhone(){if(PH.open||G.busy||CUT||G.gameOpen||PANEL||BM.open||G.boardOpen||G.photo||!G.running)return;PH.open=true;G.phoneOpen=true;G.uiOpen=true;PH.app='home';PH.call=null;
   phEl.classList.add('on');if(document.pointerLockElement)document.exitPointerLock();phRender();click();}
 function closePhone(lock=true){if(!PH.open)return;PH.open=false;G.phoneOpen=false;G.uiOpen=!!PANEL;phEl.classList.remove('on');if(lock&&!TEST)canvas.requestPointerLock?.();}
@@ -100,7 +100,8 @@ function phRender(){if(!PH.open)return;phT.textContent=clockStr();phC.textConten
           +`<div class="ph-acts"><button data-gig="off">Go offline</button></div>`
         :`<div class="ph-acts"><button data-gig="ride">🚗 Drive for Rideshare<br><small>any car · pick riders up at real addresses</small></button><button data-gig="food">🛵 Deliver food<br><small>bike or motorcycle · real restaurants</small></button></div>`)
       +`<p class="ph-empty">Stars depend on getting there on time, without damage, bumps or cops. Five stars tip 25%, four tip 10%. Every ${GIGS.STREAK_EVERY} good trips in a row pays a streak bonus.</p>`;}
-  else if(A==='stats'){const s=SAVE.stats||{},rows=[['Cash','$'+G.cash.toLocaleString()],['Chips','◆'+(G.chips||0).toLocaleString()],['Missions done',SAVE.done.length+' / '+MISSIONS.length],['Weapons owned',ARM.own.filter(Boolean).length+' / '+WEAPONS.length],
+  else if(A==='hundred')h=__late.compHTML();
+  else if(A==='stats'){const s=SAVE.stats||{},rows=[['Completion',__late.compPct()+'%'],['Cash','$'+G.cash.toLocaleString()],['Chips','◆'+(G.chips||0).toLocaleString()],['Missions done',SAVE.done.length+' / '+MISSIONS.length],['Weapons owned',ARM.own.filter(Boolean).length+' / '+WEAPONS.length],
       ['Stores robbed',s.robbed||0],['Cars chopped',s.chopped||0],['Meals eaten',s.meals||0],['Blackjack hands',s.bjHands||0],['Photos taken',s.photos||0],['Homes owned',(SAVE.homes||[]).length],['Businesses owned',Object.keys(SAVE.biz||{}).length],['Business takings','$'+(s.bizEarned||0).toLocaleString()],['City bike rides',s.rides||0],['Turf held',GG.countOf(SAVE.turf,'you')],['Turf wars won',s.turfWon||0],['Clothes bought',s.clothes||0],['Haircuts & colours',s.cuts||0],['Subway rides',s.subway||0],['Streetcar rides',s.streetcar||0],['Gig trips',(SAVE.gigs||{}).trips||0],['Favours done',s.favours||0],['Street events',s.events||0],['Gig rating',SAVE.gigs&&SAVE.gigs.ratings.length?'★ '+GIGS.rating(SAVE.gigs).toFixed(2):'—']];
     h='<div class="ph-h">Stats</div>'+rows.map(([a,b])=>`<div class="ph-stat"><span>${a}</span><b>${b}</b></div>`).join('');}
   phS.innerHTML=h;}

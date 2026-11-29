@@ -26,6 +26,7 @@ const fmt=n=>Math.round(n).toLocaleString();
 const czCard=(c,hide)=>hide?'<span class="card back"></span>':`<span class="card${c.s==='♥'||c.s==='♦'?' red':''}">${c.r}<small>${c.s}</small></span>`;
 function czBetRow(){return `<div class="bets">Bet ${BETS.map(b=>`<button data-bet="${b}" class="${CZS.bet===b?'on':''}"${b>G.chips?' disabled':''}>◆ ${fmt(b)}</button>`).join('')}</div>`;}
 function czPay(n){G.chips+=n;}
+const bigWin=v=>{if(v>(SAVE.stats.bigWin||0))SAVE.stats.bigWin=v;}; // the most you've won in one go, for the 100% list
 function czTake(n){if(G.chips<n){flash('NOT ENOUGH CHIPS — VISIT THE CAGE',1.6);return false;}G.chips-=n;return true;}
 function openGame(kind){if(G.gameOpen)return;if(__late.ARM.w>0){flash('PUT YOUR WEAPON AWAY',1.6);return;}
   G.gameOpen=kind;G.uiOpen=true;czEl.style.display='block';if(document.pointerLockElement)document.exitPointerLock();
@@ -54,7 +55,7 @@ function czBJ(){const g=CZS.bj,st=g.state,live=st==='player'||st==='insurance';l
   return h;}
 function czBJDone(){const g=CZS.bj;if(g.state!=='done'||CZS.bjPaid)return;CZS.bjPaid=true;czPay(g.payout);const net=g.payout-g.staked;
   CZS.bjMsg=net>0?`You win ◆${fmt(net)}`:net<0?`You lose ◆${fmt(-net)}`:'Push — your bet comes back';if(g.insuranceReturn)CZS.bjMsg+=' · insurance paid';if(g.shuffled)CZS.bjMsg+=' · new shoe';
-  if(net>0)__late.click();if(net>=1000)__late.feedEvt('casino');SAVE.stats.bjHands=(SAVE.stats.bjHands||0)+1;}
+  if(net>0){__late.click();bigWin(net);}if(net>=1000)__late.feedEvt('casino');SAVE.stats.bjHands=(SAVE.stats.bjHands||0)+1;}
 function czBJAct(a){const g=CZS.bj;
   if(a==='deal'){if(!czTake(CZS.bet))return;CZS.bjPaid=false;CZS.bjMsg='';g.deal(CZS.bet);}
   else if(a==='ins1'){if(!czTake(g.hands[0].bet/2))return;g.insure(true);}
@@ -81,7 +82,7 @@ function czRLAct(a,v){const R=CZS.rl;if(R.spinning)return;
   if(a==='rlspin'&&R.bets.length){R.spinning=true;R.msg='No more bets…';const res=CZ.spinRoulette();let n=0;
     const tick=()=>{if(G.gameOpen&&++n<18){R.last=CZ.POCKETS[floor(rnd()*38)];czRender();setTimeout(tick,60+n*12);return;} // walking away settles the spin at once
       R.last=res;R.hist.unshift(res);R.hist.length=min(R.hist.length,12);const ret=R.bets.reduce((a,b)=>a+CZ.roulettePayout(b,res),0),staked=R.bets.reduce((a,b)=>a+b.amount,0);
-      czPay(ret);R.bets=[];R.spinning=false;R.msg=`${res} ${CZ.pocketColor(res).toUpperCase()} · `+(ret>0?`you collect ◆${fmt(ret)}${ret>staked?' (+'+fmt(ret-staked)+')':''}`:`the house takes ◆${fmt(staked)}`);if(ret>staked)__late.click();czRender();};
+      czPay(ret);R.bets=[];R.spinning=false;R.msg=`${res} ${CZ.pocketColor(res).toUpperCase()} · `+(ret>0?`you collect ◆${fmt(ret)}${ret>staked?' (+'+fmt(ret-staked)+')':''}`:`the house takes ◆${fmt(staked)}`);if(ret>staked){__late.click();bigWin(ret-staked);}czRender();};
     tick();}}
 // --- slots
 function czSL(){const S=CZS.sl;let h=`<div class="reels">${S.reels.map(s=>`<span>${s}</span>`).join('')}</div>`;
@@ -90,7 +91,7 @@ function czSL(){const S=CZS.sl;let h=`<div class="reels">${S.reels.map(s=>`<span
   return h+czBetRow()+`<div class="acts"><button data-act="slspin" class="go"${S.spinning||G.chips<CZS.bet?' disabled':''}>${S.spinning?'Spinning…':'Spin ◆'+fmt(CZS.bet)}</button></div>`;}
 function czSLAct(){const S=CZS.sl;if(S.spinning||!czTake(CZS.bet))return;S.spinning=true;S.msg='';const res=CZ.spinSlots(),bet=CZS.bet;let n=0;
   const tick=()=>{if(!G.gameOpen){S.spinning=false;czPay(bet*CZ.slotMultiplier(res));return;}n++;S.reels=S.reels.map((s,i)=>n>8+i*5?res[i]:CZ.spinReel());czRender();
-    if(n<18){setTimeout(tick,55);return;}const m=CZ.slotMultiplier(res);czPay(bet*m);S.spinning=false;if(m>=25)__late.feedEvt('casino');S.msg=m>1?`WIN ◆${fmt(bet*m)}`:m===1?'Bet back':'No win';if(m>=25)flash('JACKPOT!',2);if(m>1)__late.click();czRender();};
+    if(n<18){setTimeout(tick,55);return;}const m=CZ.slotMultiplier(res);czPay(bet*m);S.spinning=false;if(m>=25)__late.feedEvt('casino');S.msg=m>1?`WIN ◆${fmt(bet*m)}`:m===1?'Bet back':'No win';if(m>=25)flash('JACKPOT!',2);if(m>1){__late.click();bigWin(bet*(m-1));}czRender();};
   tick();}
 // --- lucky wheel: one free spin per in-game day
 function czWheelCanvas(){const c=document.createElement('canvas');c.width=c.height=520;const g=c.getContext('2d'),N=CZ.WHEEL.length,R=250;g.translate(260,260);
@@ -104,7 +105,7 @@ function czWH(){const W=CZS.wh,left=(SAVE.wheelAt||0)+CZ.WHEEL_COOLDOWN_MS-Date.
   h+=`<div class="acts"><button data-act="whspin" class="go"${W.spinning||left>0?' disabled':''}>${W.spinning?'Spinning…':left>0?'Next free spin in '+floor(left/60000)+':'+String(floor(left/1000)%60).padStart(2,'0'):'Spin — free'}</button></div>`;
   setTimeout(()=>{const im=$('czwimg');if(im){czWC=czWC||czWheelCanvas().toDataURL();im.src=czWC;}},0);return h;}
 function czWHAct(){const W=CZS.wh;if(W.spinning||(SAVE.wheelAt||0)+CZ.WHEEL_COOLDOWN_MS>Date.now())return;
-  const k=CZ.spinWheel(),N=CZ.WHEEL.length,target=W.rot-(W.rot%360)+360*5+(360-k*360/N);W.spinning=true;W.msg='';SAVE.wheelAt=Date.now();__gs.saveGame();
+  const k=CZ.spinWheel(),N=CZ.WHEEL.length,target=W.rot-(W.rot%360)+360*5+(360-k*360/N);W.spinning=true;W.msg='';SAVE.wheelAt=Date.now();SAVE.stats.wheel=(SAVE.stats.wheel||0)+1;__gs.saveGame();
   const from=W.rot,t0=performance.now(),dur=4200;
   const step=now=>{const t=min(1,(now-t0)/dur),e=1-Math.pow(1-t,3);W.rot=from+(target-from)*e;const im=$('czwimg');if(im)im.style.transform=`rotate(${W.rot}deg)`;
     if(__gs.IN&&__gs.IN.wheel)__gs.IN.wheel.rotation.z=-W.rot*PI/180;

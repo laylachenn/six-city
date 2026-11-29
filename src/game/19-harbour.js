@@ -212,7 +212,7 @@ function stepBoats(dt){
 function deckPos(F,lx,lz){const cs=cos(F.r.th),sn=sin(F.r.th);return{x:F.f.x+lx*cs+lz*sn,z:F.f.z-lx*sn+lz*cs};}
 function boardFerry(F,end){
   if(G.cash<HR.FARE){flash('The ferry is $'+HR.FARE,1.6);return;}
-  G.cash-=HR.FARE;const to=end==='A'?'B':'A';G.ride={F,to,lx:(rnd()-.5)*F.T.W*.5,lz:(to==='B'?1:-1)*F.T.L*(.12+rnd()*.12)};G.lastShore={x:player.x,z:player.z};
+  G.cash-=HR.FARE;__late.SAVE.stats.ferry=(__late.SAVE.stats.ferry||0)+1;const to=end==='A'?'B':'A';G.ride={F,to,lx:(rnd()-.5)*F.T.W*.5,lz:(to==='B'?1:-1)*F.T.L*(.12+rnd()*.12)};G.lastShore={x:player.x,z:player.z};
   player.th=F.r.th+(to==='B'?0:PI);__gs.camYaw=player.th;flash('FERRY TO '+F.dest[to].toUpperCase(),2.2);__late.click();}
 function landFerry(skip){const R=G.ride,F=R.F,gt=F.gate[R.to];G.ride=null;
   const go=()=>{player.x=gt.x;player.z=gt.z;player.y=groundH(gt.x,gt.z);player.vy=0;__gs.FX=gt.x;__gs.FZ=gt.z;__late.camT.set(__gs.FX,1.6,__gs.FZ);flash(F.dest[R.to].toUpperCase(),2.4);for(const p of peds)if(p!==player&&!p.actor)placePed(p,12,160);};

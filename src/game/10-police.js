@@ -81,7 +81,7 @@ function wClear(msg){G.heat=0;G.arrestT=0;WANT.state=null;WANT.pend=null;WANT.ho
   if(HELI.on&&HELI.state!=='down')HELI.state='leave';
   if(msg)flash(msg,2.2);}
 // arrested, knocked out or teleported: everything goes at once
-function clearPolice(){G.heat=0;G.arrestT=0;Object.assign(WANT,{state:null,pend:null,hostile:false,seen:false,spawnCd:0,rbCd:8,heliCd:0});
+function clearPolice(){G.heat=0;G.arrestT=0;Object.assign(WANT,{top:0,state:null,pend:null,hostile:false,seen:false,spawnCd:0,rbCd:8,heliCd:0});
   for(const B of RB)dropRB(B,true);RB.length=0;
   for(let k=cars.length-1;k>=0;k--)if(cars[k]!==G.car&&(cars[k].mode==='police'||cars[k].rb))cars.splice(k,1);
   for(const p of peds)if(p.copPed)releaseCop(p);
@@ -95,8 +95,8 @@ function stepWanted(dt){
     if(P.p&&(P.p.state==='dead'||P.p.hidden)){WANT.pend=null;G.note='The witness never finished the call';G.noteT=4;}
     else if(P.t<=0){WANT.pend=null;bump(P.v,P.cap);if(G.heat>=1&&!WANT.state)wReport(P.x,P.z);}}
   if(G.heat>=1&&!WANT.state)wReport(__gs.FX,__gs.FZ); // heist alarms and stolen cruisers set the level directly
-  const lvl=wLvl();
-  if(lvl<1){if(WANT.state)wClear();WANT.calm+=dt;if(WANT.calm>4)G.heat=max(0,G.heat-dt*.08);}else WANT.calm=0;
+  const lvl=wLvl();if(lvl>(WANT.top||0))WANT.top=lvl;
+  if(lvl<1){if(WANT.state){if(WANT.top>=5&&__late.SAVE)__late.SAVE.stats.lost5=1;wClear();}WANT.top=0;WANT.calm+=dt;if(WANT.calm>4)G.heat=max(0,G.heat-dt*.08);}else WANT.calm=0;
   // what the police can see
   if(WANT.state){
     if((WANT.sightT-=dt)<=0){WANT.sightT=.15;WANT.seen=unitSees(__gs.FX,G.car?1:player.y+1.2,__gs.FZ);}
