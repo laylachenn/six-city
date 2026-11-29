@@ -4,7 +4,7 @@ import * as GG from '../gangs.js';
 import { __gs, __late, later } from './shared.js';
 import { $, EDGES, MAP, NODES, TEST, abs, atan2, canvas, clamp, cos, hypot, max, min, round, sin, wrap } from './01-core.js';
 import { cumOf, cutLine, nearestEdge } from './04-world.js';
-import { placeName } from './05-landmarks.js';
+import { SPOTS, placeName } from './05-landmarks.js';
 import { GARAGES } from './07-people.js';
 import { G, player } from './08-input.js';
 import { GIVERS, MS, SAVE, nextFor } from './11-missions.js';
@@ -71,6 +71,8 @@ const PICKS=()=>{const L=[];const add=(n,c,a)=>{if(c)L.push([n,c[0],c[1],a]);};
   if(MS&&MS.tp)add('◎ Mission target',MS.tp,'Your places');
   for(const p of __late.mapPins?__late.mapPins():[])add(p.n,p.at,p.area);
   for(const s of SPOTB)add(s.name,s.at,'Shops & services');
+  for(const h of SPOTS.hospitals)add('✚ '+h.name,h.at,'Hospitals & police');
+  for(const d of SPOTS.stations)add('🚓 '+d.name+((SAVE.seized||{})[d.id]?' · your guns':''),d.at,'Hospitals & police');
   for(const p of MAP.places||[])add(p.n,p.c,p.a);
   return L;};
 function openMap(){BM.open=true;G.mapOpen=true;BM.cx=__gs.FX;BM.cz=__gs.FZ;bigEl.style.display='block';if(document.pointerLockElement)document.exitPointerLock();buildPicks();drawBigMap();}
@@ -154,6 +156,8 @@ function drawBigMap(){
   for(const b of BIZ){const st=SAVE.biz[b.id];dot(b.at[0],b.at[1],st?'#ffc23d':'#a05cff',6,st?`${b.name} · ${money(st.safe)}`:`${b.name} $${b.price/1000}k`);}
   {const C=__late.HB.F.find(F=>F.r.name==='Centre Island')||__late.HB.F[0];if(C)dot(C.gate.A.x,C.gate.A.z,'#3fe0ff',7,'Island ferries');for(const F of __late.HB.F)dot(F.gate.B.x,F.gate.B.z,'#3fe0ff',6,'Ferry to the city');}
   for(const s of SPOTB)dot(s.at[0],s.at[1],s.col,5,s.name);
+  for(const h of SPOTS.hospitals)dot(h.at[0],h.at[1],'#ff5a6a',4,s>=.3?h.name:'');
+  for(const d of SPOTS.stations){const k=(SAVE.seized||{})[d.id];dot(d.at[0],d.at[1],'#4d8bff',k?6:4,k?d.name+' · your guns':s>=.3?d.name:'');}
   if(MS&&MS.tp)dot(MS.tp[0],MS.tp[1],'#3fe0ff',8,'Mission');
   if(G.wp)dot(G.wp.x,G.wp.z,'#8a5cff',9,G.wp.name);
   const th=G.car?G.car.th:player.th,hx=sin(th),hz=cos(th),px=X(__gs.FX),py=Y(__gs.FZ),q=dpr;

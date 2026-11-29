@@ -138,6 +138,7 @@ function drawHud(fps){
   if(!hint&&G.ferryHint)hint=G.ferryHint;
   if(!hint&&G.lifeHint)hint=G.lifeHint;
   if(!hint&&G.winterHint)hint=G.winterHint;
+  if(!hint&&G.custodyHint)hint=G.custodyHint;
   if(!hint&&G.missionHint)hint=G.missionHint;
   if(hintEl.textContent!==hint)hintEl.textContent=hint;
   const pg='MISSIONS '+SAVE.done.length+'/'+MISSIONS.length;if(hud.prog.textContent!==pg)hud.prog.textContent=pg;

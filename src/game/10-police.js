@@ -7,6 +7,7 @@ import { $, CURB, EDGES, NODES, PI, PLAY, abs, atan2, clamp, cos, exp, floor, gr
 import { night } from './02-sky.js';
 import { PO, _lp, edgePt, nearestEdge, nodesNear, pushOut, solidAt, walkable } from './04-world.js';
 import { SPOTS, START, placeName } from './05-landmarks.js';
+import * as CU from '../custody.js';
 import { CARCOL, carHitsPeds, carStatic, cars, collideCars, drive, mkCar, nearestNode, pathTo, rmCar } from './06-cars.js';
 import { GARAGES, NCOP, emit, jobBeacon, peds, placePed, tint } from './07-people.js';
 import { G, flash, player } from './08-input.js';
@@ -88,7 +89,7 @@ function clearPolice(){G.heat=0;G.arrestT=0;Object.assign(WANT,{top:0,state:null
   HELI.on=false;heliG.visible=false;heliCone.visible=false;heliSpot.intensity=0;}
 
 function stepWanted(dt){
-  if(__gs.IN&&!__gs.IN.real){if(G.hp<=0)respawn('KNOCKED OUT',SPOTS.hospital);G.hurtCd-=dt;if(G.hurtCd<-4)G.hp=min(100,G.hp+dt*3);return;}
+  if(__gs.IN&&!__gs.IN.real){if(G.hp<=0)respawn('KNOCKED OUT');G.hurtCd-=dt;if(G.hurtCd<-4)G.hp=min(100,G.hp+dt*3);return;}
   WANT.shotCd-=dt;WANT.spawnCd-=dt;WANT.rbCd-=dt;WANT.heliCd-=dt;
   // a witness on the phone
   if(WANT.pend){const P=WANT.pend;P.t-=dt;
@@ -122,9 +123,9 @@ function stepWanted(dt){
   if(lvl>=1&&WANT.state==='act'&&G.focusSpeed<2.5){
     for(const p of peds)if(activeCop(p)&&!p.cop.ret&&hypot(p.x-__gs.FX,p.z-__gs.FZ)<(G.car?3.4:1.7)){grab=true;break;}
     if(!grab&&!G.car&&near<6.5)grab=true;}
-  if(grab){if(G.arrestT===0)flash('STOP! POLICE!',1.4);G.arrestT+=dt;if(G.arrestT>2.2)respawn('ARRESTED',SPOTS.police);}
+  if(grab){if(G.arrestT===0)flash('STOP! POLICE!',1.4);G.arrestT+=dt;if(G.arrestT>2.2)respawn('ARRESTED');}
   else G.arrestT=max(0,G.arrestT-dt*2);
-  if(G.hp<=0)respawn('KNOCKED OUT',SPOTS.hospital);
+  if(G.hp<=0)respawn('KNOCKED OUT');
   G.hurtCd-=dt;if(!G.car&&G.hurtCd<-4)G.hp=min(100,G.hp+dt*3);
 }
 
@@ -351,18 +352,29 @@ function stepRoadblocks(dt){
     for(const p of B.cops)if(p.cop&&p.cop.rb===B&&!p.cop.ret&&d>120)p.cop.ret=true;
     if(d>240||(!WANT.state&&d>70)||(B.t>90&&d>120)){dropRB(B);RB.splice(i,1);}}}
 
-// --- arrested / knocked out
-function fateCard(t,s,arrest){const f=$('fate');f.querySelector('h1').textContent=t;f.querySelector('p').textContent=s;f.className=arrest?'arrest':'ko';f.style.opacity=1;setTimeout(()=>f.style.opacity=0,2600);}
-function respawn(text,pos){
-  if(G.busy)return;const arrest=text==='ARRESTED',lvl=max(1,wLvl());
+// --- arrested / knocked out: the nearest real hospital or police division, what it cost, and the hours you lost (src/custody.js)
+function fateCard(t,where,lines,arrest){const f=$('fate');f.querySelector('h1').textContent=t;f.querySelector('h2').textContent=where;f.querySelector('p').textContent=lines.join('\n');
+  f.className=arrest?'arrest':'ko';f.style.opacity=1;setTimeout(()=>f.style.opacity=0,3600);}
+function respawn(text){
+  if(G.busy)return;const arrest=text==='ARRESTED',stars=max(1,wLvl()),street=!__gs.IN,ARM=__late.ARM;
+  const fac=CU.nearest(arrest?SPOTS.stations:SPOTS.hospitals,__gs.FX,__gs.FZ);
   if(__gs.IN)__late.exitInterior(true);if(__late.PANEL)__late.closePanel();if(__late.MS)__late.failMission(arrest?'You were arrested':'You were knocked out');G.busy=true;
-  const fee=min(G.cash,arrest?50+lvl*100:150);G.armor=0;__late.closeWheel(false);__late.closePhone(false);__late.endPhoto();
-  fateCard(arrest?'BOOKED':'OUT COLD',arrest?`Released from custody · fine −$${fee}`:`Patched up at the hospital · bill −$${fee}`,arrest);
+  __late.closeWheel(false);__late.closePhone(false);__late.endPhoto();G.armor=0;
+  let o,lines;
+  if(arrest){o=CU.arrested({stars,cash:G.cash,own:ARM.own,time:G.time});o.names=o.seized.map(i=>__late.WEAPONS[i].n);lines=CU.fateLines('arrest',o);}
+  else{o=CU.knockedOut({cash:G.cash,street});o.hours=CU.hoursAway(false,0,G.time);lines=CU.fateLines('ko',o);}
+  fateCard(arrest?'BOOKED':'OUT COLD',fac?fac.name:(arrest?'Toronto Police':'Hospital'),lines,arrest);
   $('fade').style.opacity=1;
   setTimeout(()=>{
     __late.offWater();if(G.car){G.car.mode='free';G.car.vx=G.car.vz=0;G.car=null;}
+    const pos=fac?fac.at:[START.px,START.pz];
     player.hidden=false;player.x=pos[0];player.z=pos[1];player.y=CURB;player.vy=0;__gs.FX=pos[0];__gs.FZ=pos[1];for(const p of peds)if(p!==player)placePed(p,15,160);
-    G.cash-=fee;G.hp=100;clearPolice();
+    G.cash-=o.total;G.hp=100;clearPolice();
+    if(arrest&&o.seized.length){for(const i of o.seized)ARM.own[i]=false;if(!ARM.own[ARM.w])__late.selectWeapon(ARM.own[1]?1:0);
+      __late.SAVE.guns=ARM.own.map((v,k)=>v?k:-1).filter(k=>k>=0);__late.SAVE.seized=CU.addSeized(__late.SAVE.seized,fac?fac.id:'d52',o.seized);}
+    G.time=(G.time+o.hours)%24;__gs.envTimer=99;
+    const st=__late.SAVE.stats;if(arrest)st.arrests=(st.arrests||0)+1;else st.kos=(st.kos||0)+1;st.lostCustody=(st.lostCustody||0)+o.total;
+    __late.feedEvt(arrest?'arrest':'ko',{what:fac?fac.name:''});__gs.saveGame();
     $('fade').style.opacity=0;G.busy=false;
   },2200);
 }
@@ -376,4 +388,4 @@ function stepGarage(dt){
   }
 }
 
-export { HELI, RB, WANT, addHeat, capGeo, clearPolice, copShot, crime, heliRay, hitHeli, los, shotsFired, stepGarage, stepJob, stepPolice, stepWanted, syncCops, wCen, wClear, wLvl, wNeed, wR };
+export { HELI, RB, WANT, addHeat, capGeo, clearPolice, copShot, crime, heliRay, hitHeli, los, respawn, shotsFired, stepGarage, stepJob, stepPolice, stepWanted, syncCops, wCen, wClear, wLvl, wNeed, wR };

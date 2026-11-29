@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { __gs, __late, later } from './shared.js';
+import * as CU from '../custody.js';
 import { ATM, C3, EDGES, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
 import { WX, night, sinE, skyU } from './02-sky.js';
 import { noiseTexture, radialTexture, speckle } from './03-textures.js';
@@ -651,7 +652,11 @@ function curbSpot(x,z,side){ // point by the kerb of the nearest street; side: '
   return{x:_lp.x-_lp.tz*off,z:_lp.z+_lp.tx*off,th:atan2(_lp.tx,_lp.tz)+(sd<0&&!e.ow?PI:0),e,sd};}
 const START=(()=>{const N=LM['Nathan Phillips Square'],tx=N?N.c[0]:-35,tz=N?max(...N.p.map(q=>q[1]))-4:20;
   const car=curbSpot(tx,tz,'park'),walk=curbSpot(tx,tz,'walk');return{cx:car.x,cz:car.z,cth:car.th,px:walk.x,pz:walk.z};})();
-const SPOTS={police:(()=>{const s=curbSpot(60,-985,'walk');return[s.x,s.z];})(),hospital:(()=>{const s=curbSpot(-285,-800,'walk');return[s.x,s.z];})()};
+// where you wake up: the real hospitals and police divisions, each on the sidewalk of the street out front.
+// One that's off the mapped streets is dropped; 'at' is [x, z] for older callers.
+const geoXZ=(lat,lon)=>{const F=MAP.frame,KX=111320*cos(F.lat0*PI/180),KY=110540,r=F.rotDeg*PI/180,c=cos(r),s=sin(r),x=(lon-F.lon0)*KX,z=-(lat-F.lat0)*KY;return[x*c-z*s,x*s+z*c];};
+const placeAll=L=>L.map(f=>{const[gx,gz]=geoXZ(f.lat,f.lon),s=curbSpot(gx,gz,'walk');return s&&hypot(s.x-gx,s.z-gz)<350?{...f,x:s.x,z:s.z,at:[s.x,s.z]}:null;}).filter(Boolean);
+const SPOTS={hospitals:placeAll(CU.HOSPITALS),stations:placeAll(CU.STATIONS)};
 function garageSpots(){return[[-1060,560],[760,240],[200,-600],[5250,-5350],[3300,-2600],[1500,-12600]].map(([x,z])=>{const s=curbSpot(x,z,'park');return[s.x,s.z];});}
 
 /* --- post-processing: bloom + a gentle colour grade --- */
