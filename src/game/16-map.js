@@ -69,6 +69,7 @@ const PICKS=()=>{const L=[];const add=(n,c,a)=>{if(c)L.push([n,c[0],c[1],a]);};
   const h=HOUSES.find(q=>q.id===SAVE.home);if(h)add('🏠 Home',h.at,'Your places');
   for(const k in GIVERS)if(nextFor(k))add('★ '+GIVERS[k].name,GIVERS[k].at,'Your places');
   if(MS&&MS.tp)add('◎ Mission target',MS.tp,'Your places');
+  for(const p of __late.mapPins?__late.mapPins():[])add(p.n,p.at,p.area);
   for(const s of SPOTB)add(s.name,s.at,'Shops & services');
   for(const p of MAP.places||[])add(p.n,p.c,p.a);
   return L;};
@@ -143,9 +144,10 @@ function drawBigMap(){
   bg.restore();
   const dpr=devicePixelRatio,dot=(x,z,col,r,lab)=>{bg.fillStyle=col;bg.beginPath();bg.arc(X(x),Y(z),r*dpr,0,7);bg.fill();bg.strokeStyle='#14204a';bg.lineWidth=2*dpr;bg.stroke();
     if(lab){bg.font=`800 ${12*dpr}px Inter, sans-serif`;bg.textAlign='left';bg.textBaseline='middle';bg.lineWidth=4*dpr;bg.strokeStyle='rgba(255,255,255,.9)';bg.strokeText(lab,X(x)+(r+5)*dpr,Y(z));bg.fillStyle='#14204a';bg.fillText(lab,X(x)+(r+5)*dpr,Y(z));}};
-  for(const p of PICKS())if(!/^[★🏠◎]/.test(p[0]))dot(p[1],p[2],'#ffffff',5,s>=.5?p[0]:''); // names once zoomed in enough to read them
+  for(const p of PICKS())if(!/^[★🏠◎🏁⤴✓]/u.test(p[0]))dot(p[1],p[2],'#ffffff',5,s>=.5?p[0]:''); // names once zoomed in enough to read them
   for(const h of HOUSES)dot(h.at[0],h.at[1],SAVE.homes.includes(h.id)?'#4f8bff':'#2fc36a',6,SAVE.homes.includes(h.id)?'Home':'For sale $'+(h.price/1000|0)+'k');
   for(const k in GIVERS)if(nextFor(k))dot(GIVERS[k].at[0],GIVERS[k].at[1],GIVERS[k].css,7,GIVERS[k].name);
+  for(const p of __late.mapPins?__late.mapPins():[])dot(p.at[0],p.at[1],p.css,5,s>=.3?p.n:'');
   for(const [x,z] of GARAGES)dot(x,z,'#35d16a',5,'Garage');
   __late.ttcMapDots(dot,s);
   for(const t of __late.TURFS){const c=GG.crewOf(SAVE.turf[t.id]);dot(t.cx,t.cz,c?c.col:'#d8d6d0',4,s>.6?t.id:'');}

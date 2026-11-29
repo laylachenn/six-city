@@ -29,7 +29,7 @@ function snapshot(){const c=G.car,inside=__gs.IN&&__gs.IN.door,wet=(G.ride||(c&&
     car:c&&!c.boat&&!c.bike&&!c.T.tram?{ti:c.ti,col:'#'+c.color.getHexString(),hp:c.hp|0}:null,
     door:inside?(inside.id==='shop'?{shop:1,name:inside.name,kind:inside.kind,sub:inside.sub,at:inside.at,n:inside.n}:{id:inside.id}):null,
     wp:G.wp?{x:G.wp.x,z:G.wp.z,name:G.wp.name}:null,w:__late.ARM.w,ammo:__late.ARM.ammo.slice(),armor:G.armor|0,mission:MS?MS.def.id:null,ts:Date.now()};}
-__gs.saveGame=function(){if(TEST)return;try{if(G.started)SAVE.state=snapshot();localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,done:SAVE.done,cash:G.cash,homes:SAVE.homes,home:SAVE.home||null,outfit:SAVE.outfit||null,stats:SAVE.stats,guns:SAVE.guns,chips:G.chips|0,wheelAt:SAVE.wheelAt||0,seen:SAVE.seen,radio:SAVE.radio??0,biz:SAVE.biz,garage:SAVE.garage,closet:SAVE.closet,turf:SAVE.turf,gigs:SAVE.gigs,storyDone:!!SAVE.storyDone,ach:SAVE.ach,state:SAVE.state||null}));}catch(e){}};
+__gs.saveGame=function(){if(TEST)return;try{if(G.started)SAVE.state=snapshot();localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,done:SAVE.done,cash:G.cash,homes:SAVE.homes,home:SAVE.home||null,outfit:SAVE.outfit||null,stats:SAVE.stats,guns:SAVE.guns,chips:G.chips|0,wheelAt:SAVE.wheelAt||0,seen:SAVE.seen,radio:SAVE.radio??0,biz:SAVE.biz,garage:SAVE.garage,closet:SAVE.closet,turf:SAVE.turf,gigs:SAVE.gigs,storyDone:!!SAVE.storyDone,ach:SAVE.ach,races:SAVE.races,jumps:SAVE.jumps,state:SAVE.state||null}));}catch(e){}};
 addEventListener('pagehide',()=>__gs.saveGame());document.addEventListener('visibilitychange',()=>{if(document.hidden)__gs.saveGame();});
 function restoreState(){const s=SAVE.state;if(TEST||!s)return false;
   G.time=s.time??G.time;G.hp=s.hp??100;if(Array.isArray(s.ammo))s.ammo.forEach((a,i)=>{if(i<__late.ARM.ammo.length&&a>=0)__late.ARM.ammo[i]=min(a,__late.WEAPONS[i].mag||0);});G.armor=s.armor||0;if(s.w&&__late.ARM.own[s.w]){__late.ARM.w=s.w;__late.gunMesh.geometry=__late.GUNGEO[s.w]||__late.GUNGEO[1];}
@@ -219,7 +219,7 @@ function interact$fn(){
 function stepLife(dt){
   for(const h of HOUSES){h.beacon.scale.x=h.beacon.scale.z=1+sin(G.sigT*3+h.price)*.06;h.beacon.visible=hypot(camera.position.x-h.at[0],camera.position.z-h.at[1])>6;}
   if(G.wp){wpBeacon.visible=true;wpBeacon.position.set(G.wp.x,0,G.wp.z);if(hypot(__gs.FX-G.wp.x,__gs.FZ-G.wp.z)<28){flash('YOU\'VE ARRIVED: '+G.wp.name.toUpperCase(),2.2);G.wp=null;}}else wpBeacon.visible=false;
-  if(PANEL&&G.car)closePanel();
+  if(PANEL&&G.car&&!PANEL.car)closePanel(); // panels are for when you're on foot, unless one says it's for drivers (a race start)
   if(!PANEL&&!G.car){let near='';for(const h of HOUSES)if(hypot(player.x-h.at[0],player.z-h.at[1])<4)near=SAVE.homes.includes(h.id)?'Press E to go inside':'Press E to look at this home ($'+h.price.toLocaleString()+')';
     if(!near&&!(__late.GANG&&__late.GANG.mode!=='idle'))for(const t of __late.TURFS)if(hypot(player.x-t.cx,player.z-t.cz)<3){const o=SAVE.turf[t.id];near=o==='you'?'Your crew\'s tag':o?`Press E at the ${GG.crewOf(o).name} tag to start a turf war`:'Press E to claim this turf';}
     if(!near)for(const b of BIZ)if(hypot(player.x-b.at[0],player.z-b.at[1])<4){const st=SAVE.biz[b.id];near=st?`Press E to check on ${b.name} (${money(st.safe)} in the safe)`:`Press E to look at ${b.name} (${money(b.price)})`;}

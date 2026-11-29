@@ -172,6 +172,7 @@ function storyHTML(){const cur=__late.storyNext();
       ${live?`<div class="bp">▶ ${__late.storyObjective().text}</div>`:''}</div>`;}).join('')+(SAVE.storyDone?`<div class="bd">You finished the story. Rosie, Dez and the Architect still have favours for you (look for their markers, or call them), and the city has a way of finding you trouble. Every job can still be replayed from the other tabs.<br>Favours done: ${SAVE.stats&&SAVE.stats.favours||0} · Street events: ${SAVE.stats&&SAVE.stats.events||0}</div>`:'');}
 function boardHTML(){
   if(boardTab==='s')return storyHTML();
+  if(boardTab==='r')return __late.racesHTML?__late.racesHTML():'';
   const list=MISSIONS.filter(m=>boardTab==='h'?(m.heist||m.prep):!(m.heist||m.prep));
   const order=m=>MS&&MS.def===m?0:readyM(m)&&!SAVE.done.includes(m.id)?1:unlockedM(m)&&!SAVE.done.includes(m.id)?2:SAVE.done.includes(m.id)?4:3;
   return list.slice().sort((a,b)=>order(a)-order(b)).map(m=>{
@@ -192,6 +193,7 @@ boardEl.addEventListener('click',e=>{e.stopPropagation();const t=e.target;
   if(t.dataset.tab){boardTab=t.dataset.tab;drawBoard();return;}
   if(t.id==='bclose'){closeBoard();return;}
   if(t.dataset.q){failMission('You quit');drawBoard();return;}
+  if(t.dataset.rw){__late.raceWaypoint(t.dataset.rw);closeBoard();return;}
   if(t.dataset.w){const m=mById(t.dataset.w),g=GIVERS[m.giver];__late.setWaypoint(g.at[0],g.at[1],g.name);closeBoard();flash('WAYPOINT SET',1.4);return;}
   if(t.dataset.s){const m=mById(t.dataset.s);if(!readyM(m)||MS)return;closeBoard();startFromBoard(m);}});
 function startFromBoard(m){const g=GIVERS[m.giver];G.busy=true;$('fade').style.opacity=1;
@@ -216,7 +218,7 @@ function passMission(){const d=MS.def,tot=d.pay+(MS.take||0);__late.feedEvt('mis
   flash((d.tag||(d.heist?'HEIST':d.prep?'PREP':'MISSION'))+' PASSED  +$'+tot.toLocaleString(),4);__late.thud(.25);cleanupMission();__gs.saveGame();
   const sc=d.id+'_out';if(__late.SCENES[sc]&&!SAVE.seen.includes(sc))__late.queueCut(sc,d.chain?()=>{const n=mById(d.chain);if(n&&!MS)startMission(n);}:null);
   const unlocked=Object.keys(GIVERS).filter(k=>nextFor(k)&&nextFor(k).heist&&k==='H');if(unlocked.length&&d.giver!=='H')G.note='New heist available from The Architect at Harbourfront',G.noteT=8;}
-function failMission(why){const ev=MS&&MS.def.event;flash(ev?'MISSED IT':'MISSION FAILED',2.6);G.note=why+(ev?'':' — go back to the marker to try again');G.noteT=6;cleanupMission();}
+function failMission(why){const d=MS&&MS.def,ev=d&&d.event;flash(d&&d.failFlash||(ev?'MISSED IT':'MISSION FAILED'),2.6);if(!(d&&d.race&&G.noteT>0&&/^You finished/.test(why))){G.note=why+(ev||d&&d.noRetry?'':' — go back to the marker to try again');G.noteT=6;}cleanupMission();}
 function stepMission(dt){
   G.missionCd=(G.missionCd||0)-dt;G.missionHint='';
   G.saveT=(G.saveT||0)+dt;if(G.saveT>8){G.saveT=0;__gs.saveGame();}

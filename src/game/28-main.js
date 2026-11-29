@@ -71,7 +71,7 @@ function update(dt){
   for(let k=1;k<peds.length;k++){const p=peds[k];stepPed(p,dt);
     if(outside&&!p.ins&&!p.actor&&!p.gang&&(k+G.frame)%60===0&&hypot(p.x-__gs.FX,p.z-__gs.FZ)>200)placePed(p,70,170);}
   if(CUT)stepCut(dt);
-  else if(!G.menuCam){stepWanted(dt);stepJob(dt);stepMission(dt);stepLife(dt);stepGPS(dt);stepGarage(dt);stepChop(dt);stepPhone(dt);stepGivers();stepHarbour(dt);stepProperty(dt);stepTurf(dt);stepTTC(dt);stepGigs(dt);stepCutPend(dt);__late.stepAfter?.(dt);__late.stepComp?.(dt);}
+  else if(!G.menuCam){stepWanted(dt);stepJob(dt);stepMission(dt);stepLife(dt);stepGPS(dt);stepGarage(dt);stepChop(dt);stepPhone(dt);stepGivers();stepHarbour(dt);stepProperty(dt);stepTurf(dt);stepTTC(dt);stepGigs(dt);stepCutPend(dt);__late.stepAfter?.(dt);__late.stepRaces?.(dt);__late.stepComp?.(dt);}
   if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)msgEl.style.opacity=0;}
   if(!CUT)stepCamera(dt);
   // lighting
@@ -100,7 +100,7 @@ function frame(now){
       else if(prT>=6&&highN>=6&&__gs.pr<__gs.prCap){__gs.pr=min(__gs.prCap,round((__gs.pr+.1)*20)/20);setPR(__gs.pr);prT=0;highN=0;}
     }
   }
-  if(G.running&&!G.mapOpen&&!G.boardOpen){update(WH.open?dt*.25:dt);if(G.frame%8===0)drawTracker();if(G.frame%3===0)drawMinimap();if(G.frame%4===0)drawHud(fps);}
+  if(G.running&&!G.mapOpen&&!G.boardOpen){update(WH.open?dt*.25:__gs.slow?dt*.4:dt);if(G.frame%8===0)drawTracker();if(G.frame%3===0)drawMinimap();if(G.frame%4===0)drawHud(fps);}
   else if(G.charOpen)charPreview();
   else if(G.menuCam)update(dt);
   if(!__gs.IN||__gs.IN.real)streamTick(camera.position.x,camera.position.z);if(G.frame%30===0&&clockMat)drawClock();
