@@ -33,7 +33,7 @@ function trackFor(r){if(RS.tracks[r.id])return RS.tracks[r.id];
   let path=[ids[0]];for(let k=1;k<ids.length;k++){const p=pathTo({i:ids[k-1]},{i:ids[k]});if(p.length<2||p[0]!==ids[k-1])return null;path=path.concat(p.slice(1));}
   return RS.tracks[r.id]=RC.buildTrack(RC.lapLine(RC.pathLine(path,MAP),r.laps),r.top);}
 const best=id=>SAVE.races[id]&&SAVE.races[id].best;
-const okCar=c=>c&&!c.boat&&!c.T.tram;
+const okCar=c=>c&&!c.boat&&!c.heli&&!c.T.tram;
 
 // --- the start: a panel to pick your bet
 function offerRace(s){const r=s.r,rec=SAVE.races[r.id]||{};RS.away=r.id; // offered once until you drive off and come back

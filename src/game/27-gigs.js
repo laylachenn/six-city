@@ -28,7 +28,7 @@ const inPlay=p=>p.x>PLAY.x0+60&&p.x<PLAY.x1-60&&p.z>PLAY.z0+60&&p.z<PLAY.z1-60;
 // a kerb spot at the place, for the marker and for the person waiting there
 function atKerb(p){if(!inPlay(p))return null;const s=curbSpot(p.x,p.z,'walk');if(!s||hypot(s.x-p.x,s.z-p.z)>45)return null;return Object.assign({},p,{x:s.x,z:s.z,th:s.th});}
 function pickPlace(list,x,z,lo,hi){let k=null;GG.pickWithin(list,x,z,lo,hi,rnd,p=>!!(k=atKerb(p)));return k;}
-const vehOk=mode=>{const c=G.car;if(!c||c.hp<=0)return false;return mode==='food'?!!c.bike:!c.bike&&!c.boat&&!c.T.tram&&!c.copCar;};
+const vehOk=mode=>{const c=G.car;if(!c||c.hp<=0)return false;return mode==='food'?!!c.bike:!c.bike&&!c.boat&&!c.heli&&!c.T.tram&&!c.copCar;};
 const speed=()=>G.car?hypot(G.car.vx,G.car.vz):0;
 const say=(who,line)=>{GIG.say=who?`💬 ${who}: “${line}”`:line;GIG.sayT=4.5;};
 function navTo(p,name){setWaypointAt(p.x,p.z,name);G.wp.gig=1;computeRoute();}

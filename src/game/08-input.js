@@ -73,6 +73,7 @@ function flash(t,dur){msgEl.textContent=t;msgEl.style.opacity=1;G.msgT=dur||1.8;
 function toggleCar(){
   if(G.busy||G.ride)return;
   if(G.tram){__late.leaveTram();return;}
+  if(G.car&&G.car.heli){__late.leaveHeli();return;}
   if(G.car&&G.car.boat){__late.leaveBoat();return;}
   if(G.car&&G.car.bike){__late.leaveBike();return;}
   if(G.car){
@@ -83,6 +84,7 @@ function toggleCar(){
     c.mode='free';G.car=null;return;
   }
   let best=null,bd=3.6;for(const c of cars){const d=hypot(c.x-player.x,c.z-player.z);if(d<bd){bd=d;best=c;}}
+  {const nh=__late.nearHeli?.();if(nh&&(nh.roof||!best||nh.d<bd)){__late.boardHeli(nh.c);return;}}
   {const nb=__late.nearBike();if(nb&&(!best||nb.d<bd)){__late.boardBike(nb.b);return;}}
   if(!best){const b=__late.nearBoat();if(b)__late.boardBoat(b);return;}
   if(best.T.tram){if(best.mode==='traffic')__late.rideTram(best);else flash("You can't drive a streetcar",1.4);return;}

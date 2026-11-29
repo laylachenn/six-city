@@ -24,9 +24,9 @@ const _saveGame0=__gs.saveGame;
 // --- saving: everything about your game is kept in this browser (localStorage) and restored next time you open the page.
 // It autosaves every few seconds, when you finish a mission, buy something, and whenever you leave or hide the tab.
 if(!SAVE.stats)SAVE.stats={};
-function snapshot(){const c=G.car,inside=__gs.IN&&__gs.IN.door,wet=(G.ride||(c&&c.boat))&&G.lastShore,sx=wet?G.lastShore.x:__gs.FX,sz=wet?G.lastShore.z:__gs.FZ;
+function snapshot(){const c=G.car,inside=__gs.IN&&__gs.IN.door,wet=(G.ride||(c&&(c.boat||c.heli)))&&G.lastShore,sx=wet?G.lastShore.x:__gs.FX,sz=wet?G.lastShore.z:__gs.FZ;
   return{x:+sx.toFixed(1),z:+sz.toFixed(1),th:+(c?c.th:player.th).toFixed(2),time:+G.time.toFixed(2),hp:max(20,G.hp|0),
-    car:c&&!c.boat&&!c.bike&&!c.T.tram?{ti:c.ti,col:'#'+c.color.getHexString(),hp:c.hp|0}:null,
+    car:c&&!c.boat&&!c.heli&&!c.bike&&!c.T.tram?{ti:c.ti,col:'#'+c.color.getHexString(),hp:c.hp|0}:null,
     door:inside?(inside.id==='shop'?{shop:1,name:inside.name,kind:inside.kind,sub:inside.sub,at:inside.at,n:inside.n}:{id:inside.id}):null,
     wp:G.wp?{x:G.wp.x,z:G.wp.z,name:G.wp.name}:null,w:__late.ARM.w,ammo:__late.ARM.ammo.slice(),armor:G.armor|0,mission:MS?MS.def.id:null,ts:Date.now()};}
 __gs.saveGame=function(){if(TEST)return;try{if(G.started)SAVE.state=snapshot();localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,done:SAVE.done,cash:G.cash,homes:SAVE.homes,home:SAVE.home||null,outfit:SAVE.outfit||null,stats:SAVE.stats,guns:SAVE.guns,chips:G.chips|0,wheelAt:SAVE.wheelAt||0,seen:SAVE.seen,radio:SAVE.radio??0,biz:SAVE.biz,garage:SAVE.garage,closet:SAVE.closet,turf:SAVE.turf,gigs:SAVE.gigs,storyDone:!!SAVE.storyDone,ach:SAVE.ach,races:SAVE.races,jumps:SAVE.jumps,day:SAVE.day,seized:SAVE.seized||{},state:SAVE.state||null}));}catch(e){}};
@@ -101,7 +101,7 @@ function stepProperty(dt){
   const m=dt/60;for(const b of BIZ){const st=SAVE.biz[b.id];if(!st)continue;if(PR.accrue(st,b,m,G.time).filled){G.note=`💰 The safe at ${b.name} is full — drop by to collect`;G.noteT=8;}}
   // the car wash: pull into the bay
   const w=BIZ.find(b=>b.wash),c=G.car;G.washCd=(G.washCd||0)-dt;
-  if(w&&SAVE.biz[w.id]&&c&&!c.boat&&!c.T.tram&&G.washCd<=0&&hypot(c.x-w.bay[0],c.z-w.bay[1])<6&&hypot(c.vx,c.vz)<4){G.washCd=8;
+  if(w&&SAVE.biz[w.id]&&c&&!c.boat&&!c.heli&&!c.T.tram&&G.washCd<=0&&hypot(c.x-w.bay[0],c.z-w.bay[1])<6&&hypot(c.vx,c.vz)<4){G.washCd=8;
     if(WANT.state==='act'&&wLvl()>2)flash('TOO HOT TO WASH — LOSE SOME STARS',1.8);else{c.hp=100;c.flat=0;c.wasCop=0;c.color.set(rpick(CARCOL));if(wLvl()<=2)wClear();flash('WASHED & RESPRAYED — ON THE HOUSE',2.4);}}
   // the boat club keeps a speedboat at its slip for you
   const bc=BIZ.find(b=>b.boat);G.clubCd=(G.clubCd||0)-dt;
@@ -110,7 +110,7 @@ function stepProperty(dt){
     if((gone||away)&&hypot(__gs.FX-bc.at[0],__gs.FZ-bc.at[1])>150&&(!B||hypot(__gs.FX-B.x,__gs.FZ-B.z)>150)){if(B&&__late.BOATS.includes(B)&&B!==G.car)__late.rmBoat(B); // tow the old one home, bring a fresh one
       for(const[ox,oz]of[[0,20],[40,20],[-40,20],[0,60]]){const s=__late.dockSpot(bc.at[0]+ox,bc.at[1]+oz,0);if(s&&!__late.BOATS.some(o=>hypot(o.x-s.x,o.z-s.z)<14)){G.clubBoat=__late.mkBoat(0,s.x,s.z,s.th,0xffc23d);G.clubBoat.home=s;break;}}}}}
 // --- home garages: park at your home's marker and press E; take cars out from the home menu
-function nearHomeGarage(){const c=G.car;if(!c||c.boat||c.bike||c.T.tram||hypot(c.vx,c.vz)>3)return null;for(const h of HOUSES)if(SAVE.homes.includes(h.id)&&!h.island&&hypot(c.x-h.at[0],c.z-h.at[1])<9)return h;return null;}
+function nearHomeGarage(){const c=G.car;if(!c||c.boat||c.heli||c.bike||c.T.tram||hypot(c.vx,c.vz)>3)return null;for(const h of HOUSES)if(SAVE.homes.includes(h.id)&&!h.island&&hypot(c.x-h.at[0],c.z-h.at[1])<9)return h;return null;}
 function storeInGarage(h){const c=G.car;if(WANT.state){flash('Lose the cops first',1.6);return;}if(MS){flash('Not in the middle of a job',1.6);return;}
   const r=PR.storeCar(SAVE.garage[h.id],h.id,{ti:c.ti,col:'#'+c.color.getHexString(),hp:c.hp});if(!r.ok){flash(r.why.toUpperCase(),1.8);return;}
   SAVE.garage[h.id]=r.list;const s=curbSpot(h.at[0],h.at[1],'walk')||{x:h.at[0],z:h.at[1]};rmCar(c);G.car=null;player.hidden=false;player.x=s.x;player.z=s.z;player.y=groundH(s.x,s.z);player.vy=0;__gs.FX=s.x;__gs.FZ=s.z;

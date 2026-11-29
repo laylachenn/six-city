@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as CP from '../src/completion.js';
 
 const empty = () => ({ missions: { done: 0, total: 20 }, heists: { done: 0, total: 10 }, guns: { own: 1, total: 6 }, homes: { own: 0, total: 5 },
-  biz: { own: 0, total: 6 }, turf: { mine: 0, total: 30 }, races: { won: 0, total: 7 }, jumps: { done: 0, total: 10 }, gigs: { trips: 0, best: 0, ratings: [] }, stats: {} });
+  biz: { own: 0, total: 6 }, turf: { mine: 0, total: 30 }, races: { won: 0, total: 7 }, jumps: { done: 0, total: 10 }, pads: { done: 0, total: 4 }, gigs: { trips: 0, best: 0, ratings: [] }, stats: {} });
 
 // a save where everything is done
 function full() {
@@ -12,11 +12,11 @@ function full() {
   s.storyDone = true;
   for (const k of ['missions', 'heists']) s[k].done = s[k].total;
   s.guns.own = s.guns.total; s.homes.own = s.homes.total; s.biz.own = s.biz.total; s.turf.mine = s.turf.total;
-  s.races.won = s.races.total; s.jumps.done = s.jumps.total;
+  s.races.won = s.races.total; s.jumps.done = s.jumps.total; s.pads.done = s.pads.total;
   s.gigs = { trips: 60, best: 20, ratings: Array(20).fill(5) };
   s.stats = { favours: 15, events: 10, robbed: 10, chopped: 5, turfWon: 5, lost5: 1, rides: 5, bizEarned: 50000, subway: 10, streetcar: 5,
     ferry: 3, photos: 10, meals: 10, clothes: 10, cuts: 3, bjHands: 25, bigWin: 10000, wheel: 3,
-    skateLaps: 10, snowballs: 15, snowDrive: 5000 };
+    skateLaps: 10, snowballs: 15, snowDrive: 5000, heliDist: 25000 };
   return s;
 }
 
@@ -83,4 +83,14 @@ test('the sheet groups goals by category with progress labels', () => {
   assert.equal(CP.label(row('races')), '0 / 7');
   assert.equal(CP.label(row('story')), 'Not yet');
   assert.equal(CP.label(CP.sheet(full()).flatMap(c => c.rows).find(r => r.id === 'story')), 'Done');
+});
+
+test('helicopter goals: distance reads in km, and pads only count once they have loaded', () => {
+  const s = empty(); s.stats.heliDist = 12345;
+  const r = CP.sheet(s).flatMap(c => c.rows).find(q => q.id === 'flown');
+  assert.equal(CP.label(r), '12.3 / 25 km');
+  s.pads = { done: 0, total: 0 };
+  assert.equal(CP.progress(CP.goal('pads'), s).done, false);
+  s.pads = { done: 4, total: 4 };
+  assert.equal(CP.progress(CP.goal('pads'), s).done, true);
 });

@@ -124,7 +124,7 @@ function drawHud(fps){
    hud.wb.parentNode.style.display=f<0?'none':'';if(f>=0)hud.wb.style.width=min(100,f*100)+'%';}
   const h=floor(G.time),mi=floor((G.time-h)*60);{const ct=(__late.seasonTag?.()||'')+' '+String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');if(hud.clock.textContent!==ct)hud.clock.textContent=ct;}
   hud.hpb.style.width=max(0,G.hp)+'%';{const a=G.armor||0;hud.arw.style.display=a>0?'block':'none';if(a>0)hud.arb.style.width=a+'%';}
-  if(G.car){hud.br.style.display='';hud.spd.textContent=round(abs(G.car.speed)*3.6);hud.veh.textContent=G.car.T.name+(G.car.hp<=0?' — wrecked':'');hud.chb.style.width=G.car.hp+'%';hud.chb.style.background=G.car.hp<35?'#ff7a3d':'';}
+  if(G.car){hud.br.style.display='';hud.spd.textContent=round(abs(G.car.speed)*3.6);hud.veh.textContent=G.car.T.name+(G.car.heli?' · '+max(0,round(G.car.y-G.car.surf))+' m up':'')+(G.car.hp<=0?' — wrecked':'');hud.chb.style.width=G.car.hp+'%';hud.chb.style.background=G.car.hp<35?'#ff7a3d':'';}
   else hud.br.style.display='none';
   if(G.frame%12===0){const r=__gs.IN&&!__gs.IN.real?null:nearestEdge(__gs.FX,__gs.FZ,30),st=__gs.IN?__gs.IN.name:r?r.e.short:'',hd=__gs.IN?(__gs.IN.alarm?'ALARM':'INSIDE'):hood(__gs.FX,__gs.FZ);if(hud.street.textContent!==st)hud.street.textContent=st;if(hud.hood.textContent!==hd)hud.hood.textContent=hd;}
   let hint='';
@@ -132,7 +132,8 @@ function drawHud(fps){
     {const nb=nearBike();if(nb&&(!hint||nb.d<2))hint=nb.b.mode==='docked'?'Press F to ride a city bike ($3)':'Press F to get on the '+nb.b.T.name.toLowerCase();}
     if(!hint){const b=nearBoat();if(b)hint='Press F to take the '+b.T.name.toLowerCase();}}
   else if(G.car&&G.car.boat&&G.car.hp>0&&hypot(G.car.vx,G.car.vz)<3&&spiral(G.car.x,G.car.z,walkable,G.car.T.W/2+7,2))hint='Press F to step ashore';
-  else if(G.car&&G.car.hp<=0)hint=G.car.boat?'Engine dead — get near the shore and press F':'Engine dead — press F to get out';
+  else if(G.car&&G.car.hp<=0&&!G.car.heli)hint=G.car.boat?'Engine dead — get near the shore and press F':'Engine dead — press F to get out';
+  if(G.heliHint&&(!hint||(G.car&&G.car.heli)))hint=G.heliHint;
   if(!hint&&G.car&&!G.ride){const h=nearHomeGarage();if(h)hint=`Press E to keep this car in your garage (${(SAVE.garage[h.id]||[]).length}/${PR.garageSize(h.id)})`;}
   if(!hint&&G.ttcHint)hint=G.ttcHint;
   if(!hint&&G.ferryHint)hint=G.ferryHint;

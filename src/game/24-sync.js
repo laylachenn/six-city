@@ -33,8 +33,8 @@ const camT=new THREE.Vector3(),camP=new THREE.Vector3(),scopeEl=$('scope');
 let occF=1;
 function stepCamera(dt){
   const c=G.car||G.tram; /* riding a streetcar: the camera follows it */let tx,ty,tz,want;
-  if(c){tx=c.x;ty=c.y+1.35;tz=c.z;want=6.4+c.T.L*.35;
-    if(performance.now()-__gs.lastMouse>1300&&hypot(c.vx,c.vz)>2){const back=c.speed<-1?PI:0;__gs.camYaw+=wrap(c.th+back-__gs.camYaw)*min(1,dt*2.6);__gs.camPitch+=(.24-__gs.camPitch)*min(1,dt*1.5);}}
+  if(c){tx=c.x;ty=c.y+(c.heli?2.4:1.35);tz=c.z;want=6.4+c.T.L*(c.heli?.95:.35);
+    if(performance.now()-__gs.lastMouse>1300&&hypot(c.vx,c.vz)>2){const back=c.speed<-1&&!c.heli?PI:0;__gs.camYaw+=wrap(c.th+back-__gs.camYaw)*min(1,dt*2.6);__gs.camPitch+=((c.heli?.34:.24)-__gs.camPitch)*min(1,dt*1.5);}}
   else if(G.menuCam){want=11;__gs.camYaw+=dt*.05;__gs.camPitch+=(.2-__gs.camPitch)*min(1,dt*.8);tx=player.x+cos(__gs.camYaw)*2.6;ty=player.y+1.4;tz=player.z-sin(__gs.camYaw)*2.6;}
   else{tx=player.x;ty=player.y+1.55;tz=player.z;want=__gs.zoomOv||4.6;
     if(__late.ARM.w>0){const sh=__late.ARM.aim?.62:.42;tx+=-cos(__gs.camYaw)*sh;tz+=sin(__gs.camYaw)*sh;if(__late.ARM.aim)want=__gs.zoomOv||2.3;}} // over the right shoulder when armed

@@ -680,7 +680,7 @@ function stepChop(dt){
   if(G.frame%30===0)for(const b of SBG)b.g.visible=!__gs.IN&&hypot(b.x-__gs.FX,b.z-__gs.FZ)<700;
   G.chopCd=(G.chopCd||0)-dt;const c=G.car;
   for(const s of CHOPS){const d=c?hypot(c.x-s.x,c.z-s.z):1e9;if(d>60)s.told=false;else if(c&&!s.told&&d<35){s.told=true;flash('CHOP SHOP — paying extra for a '+CT[s.want].name,2.4);}}
-  if(!c||G.chopCd>0||c.boat||c.bike||c.T.tram)return;
+  if(!c||G.chopCd>0||c.boat||c.heli||c.bike||c.T.tram)return;
   for(const s of CHOPS)if(hypot(c.x-s.x,c.z-s.z)<4.5&&hypot(c.vx,c.vz)<3){G.chopCd=5;
     if(wLvl()>0||WANT.state){flash('LOSE THE COPS FIRST',1.8);return;}
     if(MS){flash('FINISH YOUR JOB FIRST',1.8);return;}

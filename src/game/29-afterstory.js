@@ -117,7 +117,7 @@ function startEvent(kind){const t=AS.tier(nEv()),e=EV[kind]&&EV[kind](t);if(!e)r
   return MS&&MS.def===def;}
 // what you're doing has to leave room for one: no job, no gig, no cops, no fight, outside, on the mainland
 function eventRoom(){const c=G.car;return G.started&&!G.busy&&!MS&&!__late.CUT&&!G.boardOpen&&!(__late.GIG&&__late.GIG.mode)&&!__gs.IN&&G.heat<=0&&
-  !(G.job&&G.job.stage)&&!G.ride&&!(c&&(c.boat||c.bike||c.T.tram))&&!(__late.GANG&&__late.GANG.mode!=='idle')&&!onIsland(__gs.FX,__gs.FZ);}
+  !(G.job&&G.job.stage)&&!G.ride&&!(c&&(c.boat||c.heli||c.bike||c.T.tram))&&!(__late.GANG&&__late.GANG.mode!=='idle')&&!onIsland(__gs.FX,__gs.FZ);}
 
 // --- the story's over: a phone call to say the work keeps coming
 __late.SCENES.after_call={kind:'call',beats:[

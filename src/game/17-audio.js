@@ -33,12 +33,12 @@ function thud(v){
 }
 function stepAudio(){
   if(!AC)return;const t=AC.currentTime,c=G.car;
-  if(c&&!c.T.pedal){const sp=abs(c.speed),gear=min(4,floor(sp/13)),fr=(sp-gear*13)/13;eng.frequency.setTargetAtTime((52+fr*70+gear*9+(c.thr?8:0))*(c.bike?1.7:1),t,.06);engGain.gain.setTargetAtTime(c.hp>0?.05+(c.thr?.035:0):0,t,.08);}
+  if(c&&!c.T.pedal&&!c.heli){const sp=abs(c.speed),gear=min(4,floor(sp/13)),fr=(sp-gear*13)/13;eng.frequency.setTargetAtTime((52+fr*70+gear*9+(c.thr?8:0))*(c.bike?1.7:1),t,.06);engGain.gain.setTargetAtTime(c.hp>0?.05+(c.thr?.035:0):0,t,.08);}
   else engGain.gain.setTargetAtTime(0,t,.1);
   const on=floor(G.heat)>0&&G.copDist<220;
   sirGain.gain.setTargetAtTime(on?.05*(1-G.copDist/240):0,t,.2);
   if(on)sir.frequency.setTargetAtTime((performance.now()/420|0)%2?930:690,t,.05);
-  heliGain.gain.setTargetAtTime(HELI.on?.16*clamp(1-hypot(HELI.x-__gs.FX,HELI.y,HELI.z-__gs.FZ)/320,0,1):0,t,.2);
+  heliGain.gain.setTargetAtTime(max(HELI.on?.16*clamp(1-hypot(HELI.x-__gs.FX,HELI.y,HELI.z-__gs.FZ)/320,0,1):0,c&&c.heli?.24*c.rpm:0),t,.2);
 }
 
 /* ============================== radio ==============================

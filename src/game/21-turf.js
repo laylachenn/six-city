@@ -73,7 +73,7 @@ function stepGang(p,dt){const g=p.gang;if(!GANG||!GANG.members.includes(p)){rele
   const dx=__gs.FX-p.x,dz=__gs.FZ-p.z,d=hypot(dx,dz)||1;
   if(!g.hostile){const at=hypot(g.mx-p.x,g.mz-p.z)<.4;if(!at){p.state='walk';gangMove(p,g.mx,g.mz,1.4,dt);}else{p.state='chat';p.amp*=.85;
       const th=d<9?atan2(dx,dz):atan2(GANG.t.cx+3-p.x,GANG.t.cz-p.z);p.th+=wrap(th-p.th)*min(1,dt*4);}return;}
-  p.state='walk';if((G.frame+g.i)%6===0)g.see=d<45&&los(p.x,p.y+1.6,p.z,__gs.FX,G.car?1:player.y+1.2,__gs.FZ);g.cd-=dt;
+  p.state='walk';if((G.frame+g.i)%6===0)g.see=d<45&&los(p.x,p.y+1.6,p.z,__gs.FX,G.car?(G.car.heli?G.car.y+1:1):player.y+1.2,__gs.FZ);g.cd-=dt;
   if(d>17||!g.see)gangMove(p,__gs.FX,__gs.FZ,4.6,dt);
   else if(d<6)gangMove(p,p.x-dx/d*4,p.z-dz/d*4,2.2,dt);
   else{if(rnd()<dt*.35)g.side*=-1;if(!gangMove(p,p.x-dz/d*g.side*3,p.z+dx/d*g.side*3,1.5,dt))g.side*=-1;}

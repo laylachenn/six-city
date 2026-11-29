@@ -6,7 +6,7 @@
 // A snapshot is a plain object:
 //   { storyDone, missions:{done,total}, heists:{done,total}, stats:{...SAVE.stats}, guns:{own,total},
 //     homes:{own,total}, biz:{own,total}, turf:{mine,total}, gigs:{trips,best,ratings:[]},
-//     races:{won,total}, jumps:{done,total} }
+//     races:{won,total}, jumps:{done,total}, pads:{done,total} }
 // Anything missing counts as zero.
 
 export const CATS = [
@@ -41,6 +41,8 @@ export const GOALS = [
 
   { id: 'races', cat: 'wheels', w: 6, name: 'Street King', desc: 'Win every street race', need: s => part(s, 'races', 'total'), have: s => part(s, 'races', 'won') },
   { id: 'jumps', cat: 'wheels', w: 5, name: 'Air Time', desc: 'Land every stunt jump', need: s => part(s, 'jumps', 'total'), have: s => part(s, 'jumps', 'done') },
+  { id: 'pads', cat: 'wheels', w: 3, name: 'Frequent Flyer', desc: 'Land a helicopter on every helipad', need: s => part(s, 'pads', 'total'), have: s => part(s, 'pads', 'done') },
+  { id: 'flown', cat: 'wheels', w: 2, name: 'Up in the Air', desc: 'Fly 25 km in a helicopter', need: 25000, have: s => st(s, 'heliDist') },
   { id: 'bikes', cat: 'wheels', w: 1, name: 'Pedal Power', desc: 'Take 5 bike-share rides', need: 5, have: s => st(s, 'rides') },
 
   { id: 'homes', cat: 'money', w: 3, name: 'Landlord', desc: 'Own every home', need: s => part(s, 'homes', 'total'), have: s => part(s, 'homes', 'own') },
@@ -104,7 +106,7 @@ export function sheet(s) {
 export function label(r) {
   if (r.need <= 1) return r.done ? 'Done' : r.need ? 'Not yet' : '—';
   const f = v => Math.floor(v).toLocaleString('en-US');
-  if (r.id === 'snowdrive') return `${(Math.floor(r.have / 100) / 10).toFixed(1)} / ${r.need / 1000} km`;
+  if (r.id === 'snowdrive' || r.id === 'flown') return `${(Math.floor(r.have / 100) / 10).toFixed(1)} / ${r.need / 1000} km`;
   if (r.id === 'takings') return `$${f(r.have)} / $${f(r.need)}`;
   if (r.id === 'bigwin') return `◆${f(r.have)} / ◆${f(r.need)}`;
   return `${f(r.have)} / ${f(r.need)}`;

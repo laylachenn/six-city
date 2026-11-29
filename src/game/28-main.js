@@ -41,13 +41,14 @@ function update(dt){
   if(pc){
     let thr=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);const st=(K.KeyA||K.ArrowLeft?1:0)-(K.KeyD||K.ArrowRight?1:0);
     if(pc.hp<=0||G.busy)thr=0;pc.thr=thr;
-    if(pc.boat){drive(pc,thr,st,!!K.Space,dt);boatStep(pc,dt);}
+    if(pc.heli)__late.flyHeli(pc,dt);
+    else if(pc.boat){drive(pc,thr,st,!!K.Space,dt);boatStep(pc,dt);}
     else if(pc.flat){const T=pc.T,a=T.accel,m=T.maxSpeed,g=T.grip;T.accel*=.6;T.maxSpeed*=.45;T.grip*=.55;drive(pc,thr,st+(rnd()-.5)*.3,!!K.Space,dt);T.accel=a;T.maxSpeed=m;T.grip=g; // shredded tyres
       if(G.focusSpeed>4&&G.frame%3===0)emit(pc.x+(rnd()-.5)*1.6,.15,pc.z+(rnd()-.5)*2.4,(rnd()-.5)*2,1+rnd(),(rnd()-.5)*2,.06,.3,2.6,.9);}
-    else drive(pc,thr,st,!!K.Space,dt);if(!pc.boat){carStatic(pc);collideCars(pc);carHitsPeds(pc);}if(pc.bike)bikeAfter(pc,dt);
+    else drive(pc,thr,st,!!K.Space,dt);if(!pc.boat&&!pc.heli){carStatic(pc);collideCars(pc);carHitsPeds(pc);}if(pc.bike)bikeAfter(pc,dt);
     __gs.FX=pc.x;__gs.FZ=pc.z;G.focusSpeed=hypot(pc.vx,pc.vz);player.x=pc.x;player.z=pc.z;
-    if(!pc.boat&&pc.slip>4.5&&G.focusSpeed>7&&G.frame%2===0){const fx=sin(pc.th),fz=cos(pc.th);emit(pc.x-fx*1.4+(rnd()-.5)*1.6,.25,pc.z-fz*1.4+(rnd()-.5)*1.6,pc.vx*.2,.6,pc.vz*.2,.5,.9,.95,.3);}
-    if(pc.hp<40&&G.frame%(pc.hp<=0?2:5)===0){const fx=sin(pc.th),fz=cos(pc.th);emit(pc.x+fx*1.7,1,pc.z+fz*1.7,pc.vx*.5+(rnd()-.5),1.6+rnd(),pc.vz*.5+(rnd()-.5),.5,1.6,pc.hp<=0?.08:.45,.55);}
+    if(!pc.boat&&!pc.heli&&pc.slip>4.5&&G.focusSpeed>7&&G.frame%2===0){const fx=sin(pc.th),fz=cos(pc.th);emit(pc.x-fx*1.4+(rnd()-.5)*1.6,.25,pc.z-fz*1.4+(rnd()-.5)*1.6,pc.vx*.2,.6,pc.vz*.2,.5,.9,.95,.3);}
+    if(pc.hp<40&&G.frame%(pc.hp<=0?2:5)===0){const fx=sin(pc.th),fz=cos(pc.th);emit(pc.x+fx*1.7,(pc.y||0)+1,pc.z+fz*1.7,pc.vx*.5+(rnd()-.5),1.6+rnd(),pc.vz*.5+(rnd()-.5),.5,1.6,pc.hp<=0?.08:.45,.55);}
   }else if(G.ride)stepRide(dt);
   else if(!G.busy&&!G.menuCam){stepPlayer(dt);__gs.FX=player.x;__gs.FZ=player.z;}
   // other cars
@@ -65,7 +66,7 @@ function update(dt){
   if(nTraffic<TRAFFIC_N&&cars.length<MAXC-8)spawnTraffic(G.frame<5?40:150,300);
   if(nTram<TRAM_N&&G.frame%20===0&&cars.length<MAXC-8)spawnTraffic(G.frame<5?40:160,320,true);
   if(G.frame%20===0)tickSlots();
-  stepBoats(dt);stepBikes(dt);
+  stepBoats(dt);stepBikes(dt);__late.stepHelis?.(dt);
   }
   // pedestrians
   for(let k=1;k<peds.length;k++){const p=peds[k];stepPed(p,dt);
@@ -85,7 +86,7 @@ function update(dt){
   else spot.intensity=0;
   WIND.value+=dt;  waterMat.normalMap.offset.x+=dt*.012;waterMat.normalMap.offset.y+=dt*.008;
   jobBeacon.scale.x=jobBeacon.scale.z=1+sin(G.sigT*4)*.08;
-  syncCars();syncHarbour();syncBikes();syncPeds();syncCops();syncGangCaps();stepParticles(dt);stepAudio();stepRadio(dt);stepCombat(dt);if(player.punchT>0)player.punchT-=dt;
+  syncCars();syncHarbour();__late.syncHelis?.(dt);syncBikes();syncPeds();syncCops();syncGangCaps();stepParticles(dt);stepAudio();stepRadio(dt);stepCombat(dt);if(player.punchT>0)player.punchT-=dt;
 }
 
 let last=performance.now(),fAcc=0,fN=0,fps=60;__gs.holdRender=false;let prT=0,lowN=0,highN=0;

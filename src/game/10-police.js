@@ -8,6 +8,7 @@ import { night } from './02-sky.js';
 import { PO, _lp, edgePt, nearestEdge, nodesNear, pushOut, solidAt, walkable } from './04-world.js';
 import { SPOTS, START, placeName } from './05-landmarks.js';
 import * as CU from '../custody.js';
+import * as HL from '../heli.js';
 import { CARCOL, carHitsPeds, carStatic, cars, collideCars, drive, mkCar, nearestNode, pathTo, rmCar } from './06-cars.js';
 import { GARAGES, NCOP, emit, jobBeacon, peds, placePed, tint } from './07-people.js';
 import { G, flash, player } from './08-input.js';
@@ -47,13 +48,15 @@ const wCen=()=>WANT.state==='resp'?[WANT.sx,WANT.sz]:[WANT.lkx,WANT.lkz];
 const wR=()=>WANT.state==='resp'?45+wLvl()*10:70+wLvl()*22;     // hot zone / search area radius
 const wNeed=()=>WANT.state==='resp'?5+wLvl()*2:7+wLvl()*3;       // seconds outside it, unseen, to get away
 function los(ax,ay,az,bx,by,bz){const dx=bx-ax,dy=by-ay,dz=bz-az,L=hypot(dx,dy,dz);for(let t=2;t<L-1.5;t+=2.5)if(solidAt(ax+dx/L*t,ay+dy/L*t,az+dz/L*t))return false;return true;}
+const tY=()=>G.car?(G.car.heli?G.car.y+1:1):player.y+1.2; // the height to aim at: in a helicopter, wherever it is
+const flying=()=>!!(__late.heliFlying&&__late.heliFlying());
 const isCopCar=c=>c.mode==='police'&&!c.boom&&!c.ai.leave;
 const activeCop=p=>p.copPed&&p.cop&&!p.hidden&&p.state!=='dead'&&p.state!=='down';
 function unitSees(x,y,z){
   for(const c of cars){if(c.boom||!(isCopCar(c)||c.mode==='block'))continue;if(hypot(c.x-x,c.z-z)<62&&los(c.x,c.y+1.3,c.z,x,y,z))return true;}
   for(const p of peds){if(!activeCop(p)||p.cop.ret)continue;if(hypot(p.x-x,p.z-z)<46&&los(p.x,p.y+1.6,p.z,x,y,z))return true;}
   if(__late.HB.cop&&__late.HB.cop.mode==='police'&&hypot(__late.HB.cop.x-x,__late.HB.cop.z-z)<95)return true;
-  if(HELI.on&&HELI.state==='hunt'&&hypot(HELI.x-x,HELI.z-z)<72&&los(HELI.x,HELI.y-2,HELI.z,x,y,z))return true;
+  if(HELI.on&&HELI.state==='hunt'&&hypot(HELI.x-x,HELI.z-z)<HL.chopperSight(flying())&&los(HELI.x,HELI.y-2,HELI.z,x,y,z))return true;
   return false;}
 function bump(v,cap){const b=floor(G.heat);cap=cap||6.4;if(G.heat<cap)G.heat=min(cap,G.heat+v);G.heat=min(6.4,G.heat);
   const n=floor(G.heat);if(n>b&&n>=1)flash('WANTED  '+'⬢'.repeat(n),1.6);}
@@ -100,7 +103,7 @@ function stepWanted(dt){
   if(lvl<1){if(WANT.state){if(WANT.top>=5&&__late.SAVE)__late.SAVE.stats.lost5=1;wClear();}WANT.top=0;WANT.calm+=dt;if(WANT.calm>4)G.heat=max(0,G.heat-dt*.08);}else WANT.calm=0;
   // what the police can see
   if(WANT.state){
-    if((WANT.sightT-=dt)<=0){WANT.sightT=.15;WANT.seen=unitSees(__gs.FX,G.car?1:player.y+1.2,__gs.FZ);}
+    if((WANT.sightT-=dt)<=0){WANT.sightT=.15;WANT.seen=unitSees(__gs.FX,tY(),__gs.FZ);}
     if(WANT.seen){if(WANT.state!=='act')wAct();WANT.lkx=__gs.FX;WANT.lkz=__gs.FZ;WANT.lost=0;WANT.cool=0;}
     else if(WANT.state==='act'){WANT.lost+=dt;if(WANT.lost>2.5){WANT.state='srch';WANT.cool=0;}}
     else{const[cx,cz]=wCen(),out=hypot(__gs.FX-cx,__gs.FZ-cz)>wR();WANT.cool+=dt*(out?1:WANT.state==='resp'?0:.25);if(WANT.cool>=wNeed())wClear('SLIPPED AWAY');}
@@ -111,8 +114,8 @@ function stepWanted(dt){
   G.copDist=WANT.state?near:1e9;
   if(WANT.state&&lvl>=1){const L=WL[lvl];
     if(WANT.spawnCd<=0){if(nc<L.c){spawnPolice(false);WANT.spawnCd=1.1;}else if(ns<L.s){spawnPolice(true);WANT.spawnCd=1.1;}}
-    if(L.heli&&!HELI.on&&WANT.heliCd<=0)spawnHeli();
-    if(L.rb&&WANT.state==='act'&&G.car&&G.focusSpeed>10&&WANT.rbCd<=0&&RB.length<2)WANT.rbCd=tryRoadblock()?24:3;
+    if((L.heli||lvl>=HL.policeHeliFrom(flying()))&&!HELI.on&&WANT.heliCd<=0)spawnHeli();
+    if(L.rb&&WANT.state==='act'&&G.car&&!G.car.heli&&G.focusSpeed>10&&WANT.rbCd<=0&&RB.length<2)WANT.rbCd=tryRoadblock()?24:3;
     // officers get out once they've caught up with you
     if(WANT.state==='act')for(const c of cars)if(isCopCar(c)&&!c.ai.hold&&c.ai.dcd<=0&&hypot(c.vx,c.vz)<3.5&&hypot(c.x-__gs.FX,c.z-__gs.FZ)<24&&(!G.car||G.focusSpeed<5))deployCrew(c);
   }
@@ -120,7 +123,7 @@ function stepWanted(dt){
   for(const p of peds)if(p.copPed&&p.cop&&(p.state==='dead'||p.state==='down')&&hypot(p.x-__gs.FX,p.z-__gs.FZ)>90)releaseCop(p);
   // arrest: an officer within reach (or a cruiser right next to you) while you're standing still
   let grab=false;
-  if(lvl>=1&&WANT.state==='act'&&G.focusSpeed<2.5){
+  if(lvl>=1&&WANT.state==='act'&&G.focusSpeed<2.5&&!flying()){
     for(const p of peds)if(activeCop(p)&&!p.cop.ret&&hypot(p.x-__gs.FX,p.z-__gs.FZ)<(G.car?3.4:1.7)){grab=true;break;}
     if(!grab&&!G.car&&near<6.5)grab=true;}
   if(grab){if(G.arrestT===0)flash('STOP! POLICE!',1.4);G.arrestT+=dt;if(G.arrestT>2.2)respawn('ARRESTED');}
@@ -132,7 +135,7 @@ function stepWanted(dt){
 // --- police shooting at you (from a car window, on foot or from the helicopter)
 const _wa=new THREE.Vector3(),_wb=new THREE.Vector3();
 function copShot(ax,ay,az,acc,dmg){
-  const ty=G.car?1:player.y+1.2;if(!los(ax,ay,az,__gs.FX,ty,__gs.FZ))return false;
+  const ty=tY();if(!los(ax,ay,az,__gs.FX,ty,__gs.FZ))return false;
   const d=hypot(__gs.FX-ax,__gs.FZ-az)||1;_wa.set(ax,ay,az);_wb.set(__gs.FX+(rnd()-.5)*1.4,ty+(rnd()-.5)*.8,__gs.FZ+(rnd()-.5)*1.4);
   __late.tracer(_wa,_wb);__late.bang(.35*clamp(20/d,.25,1));
   if(G.car)acc*=.8;if(G.focusSpeed>6)acc*=.7;
@@ -208,7 +211,7 @@ function stepCop(p,dt){
   const dx=__gs.FX-p.x,dz=__gs.FZ-p.z,d=hypot(dx,dz)||1,lvl=wLvl(),car=o.car&&o.car.mode==='police'&&!o.car.boom&&cars.includes(o.car)?o.car:null;
   if(!o.ret&&(!WANT.state||(G.car&&(car?hypot(__gs.FX-car.x,__gs.FZ-car.z)>48:d>120))))o.ret=true;
   if(o.ret&&WANT.state==='act'&&!G.car&&d<30&&(car||!o.rb))o.ret=false; // you came back on foot
-  if((G.frame+p.cid)%6===0)o.see=d<40&&los(p.x,p.y+1.6,p.z,__gs.FX,G.car?1:player.y+1.2,__gs.FZ);
+  if((G.frame+p.cid)%6===0)o.see=d<40&&los(p.x,p.y+1.6,p.z,__gs.FX,tY(),__gs.FZ);
   let tx=p.x,tz=p.z,sp=0,look=false;o.cd-=dt;
   if(o.ret){
     if(car){const fx=sin(car.th),fz=cos(car.th);tx=car.x+fz*o.side*1.5;tz=car.z-fx*o.side*1.5;sp=4.8;if(hypot(tx-p.x,tz-p.z)<1.3){releaseCop(p);return;}}
@@ -293,10 +296,10 @@ function stepHeli(dt){
     if(G.frame%2===0)emit(HELI.x,HELI.y,HELI.z,rnd()-.5,1+rnd(),rnd()-.5,.9,1.6,.12,.7);
     if(HELI.y<=1.5||solidAt(HELI.x,HELI.y-1,HELI.z)){boomAt(HELI.x,max(1,HELI.y),HELI.z);HELI.on=false;heliG.visible=false;heliCone.visible=false;heliSpot.intensity=0;WANT.heliCd=45;return;}}
   else{
-    let tx,tz,alt=58,top=24;
+    const fl=flying(),hold=HL.chopperHold(fl,G.car?G.car.y:0);let tx,tz,alt=hold.alt,top=hold.top;
     if(HELI.state==='leave'||!WANT.state){HELI.state='leave';const d=hypot(HELI.x-__gs.FX,HELI.z-__gs.FZ)||1;tx=HELI.x+(HELI.x-__gs.FX)/d*100;tz=HELI.z+(HELI.z-__gs.FZ)/d*100;alt=110;top=30;
       if(d>330){HELI.on=false;heliG.visible=false;heliCone.visible=false;heliSpot.intensity=0;return;}}
-    else{const act=WANT.state==='act',[cx,cz]=act?[__gs.FX,__gs.FZ]:wCen(),r=act?26:wR()*.55;HELI.orb+=dt*(act?.3:.16);tx=cx+sin(HELI.orb)*r;tz=cz+cos(HELI.orb)*r;}
+    else{const act=WANT.state==='act',[cx,cz]=act?[__gs.FX,__gs.FZ]:wCen(),r=act?hold.r:wR()*.55;HELI.orb+=dt*(act?.3:.16);tx=cx+sin(HELI.orb)*r;tz=cz+cos(HELI.orb)*r;}
     const dx=tx-HELI.x,dz=tz-HELI.z,d=hypot(dx,dz)||1,want=min(top,d*.6);
     HELI.vx+=(dx/d*want-HELI.vx)*min(1,dt*.9);HELI.vz+=(dz/d*want-HELI.vz)*min(1,dt*.9);
     // stay above the towers
@@ -305,7 +308,7 @@ function stepHeli(dt){
     if(solidAt(HELI.x+HELI.vx*.5,HELI.y-4,HELI.z+HELI.vz*.5)){HELI.vx*=.85;HELI.vz*=.85;}
     HELI.x+=HELI.vx*dt;HELI.z+=HELI.vz*dt;
     if(hypot(HELI.vx,HELI.vz)>1)HELI.th+=wrap(atan2(HELI.vx,HELI.vz)-HELI.th)*min(1,dt*1.5);
-    HELI.gcd-=dt;if(wLvl()>=5&&WANT.state==='act'&&WANT.seen&&HELI.gcd<=0&&hypot(HELI.x-__gs.FX,HELI.z-__gs.FZ)<75){HELI.gcd=2+rnd()*1.2;copShot(HELI.x,HELI.y-1.4,HELI.z,.26,12);}
+    HELI.gcd-=dt;if(wLvl()>=HL.marksmanFrom(fl)&&WANT.state==='act'&&WANT.seen&&HELI.gcd<=0&&hypot(HELI.x-__gs.FX,HELI.z-__gs.FZ)<HL.marksmanRange(fl)){HELI.gcd=2+rnd()*1.2;copShot(HELI.x,HELI.y-1.4,HELI.z,.26,12);}
   }
   const fw=HELI.vx*sin(HELI.th)+HELI.vz*cos(HELI.th);
   heliG.position.set(HELI.x,HELI.y,HELI.z);heliG.rotation.set(clamp(fw*.012,-.25,.25),HELI.th,HELI.state==='down'?.3:0,'YXZ');

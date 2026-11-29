@@ -99,7 +99,7 @@ function stepBikes(dt){
     if(b.mode==='free'){drive(b,0,0,true,dt);carStatic(b);bikeAfter(b,dt);if(hypot(b.vx,b.vz)<.15){b.vx=b.vz=b.w=0;b.mode='parked';if(!b.fallen)b.roll=b.T.pedal?.1:.14;}}
     if(b.fallen)b.roll+=((b.roll>=0?1.35:-1.35)-b.roll)*min(1,dt*6);
     // a car (yours) knocks parked and docked bikes over
-    const c=G.car;if(c&&!c.bike&&!c.boat&&b.mode!=='free'){const dx=b.x-c.x,dz=b.z-c.z,fx=sin(c.th),fz=cos(c.th),lf=dx*fx+dz*fz,ll=-dx*fz+dz*fx;
+    const c=G.car;if(c&&!c.bike&&!c.boat&&!c.heli&&b.mode!=='free'){const dx=b.x-c.x,dz=b.z-c.z,fx=sin(c.th),fz=cos(c.th),lf=dx*fx+dz*fz,ll=-dx*fz+dz*fx;
       if(abs(lf)<c.T.L/2+.4&&abs(ll)<c.T.W/2+.4&&hypot(c.vx,c.vz)>1.5){b.mode='free';b.fallen=1;b.vx=c.vx*.7+(-fz*sign(ll||1))*2;b.vz=c.vz*.7+(fx*sign(ll||1))*2;if(b.dock){b.dock.bikes=b.dock.bikes.filter(q=>q!==b);b.dock=null;b.spawned=true;}thud(.25);}}}}
 function syncBikes(){const cnt=[0,0,0];let wn=0;const cx=camera.position.x,cz=camera.position.z;
   for(const b of BIKES){if(abs(b.x-cx)>260||abs(b.z-cz)>260)continue;const T=b.T,k=cnt[b.bt];if(k>=90)continue;cnt[b.bt]++;

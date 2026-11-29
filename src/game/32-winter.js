@@ -152,7 +152,7 @@ function stepCold(dt){
   if(cold&&!c&&!G.ride&&(SS.breath-=dt)<=0){SS.breath=2.2+rnd()*.8;const fx=sin(player.th),fz=cos(player.th);
     for(let k=0;k<3;k++)emit(player.x+fx*.28,player.y+1.62,player.z+fz*.28,fx*.5+(rnd()-.5)*.2,.15,fz*.5+(rnd()-.5)*.2,.1,1.1,.92,.22);}
   // snow kicked up behind the wheels, and kilometres driven on it
-  if(c&&!c.boat&&WX.cover>.3&&!__gs.IN){const sp=hypot(c.vx,c.vz);if(WX.cover>.4)stat('snowDrive',sp*dt);
+  if(c&&!c.boat&&!c.heli&&WX.cover>.3&&!__gs.IN){const sp=hypot(c.vx,c.vz);if(WX.cover>.4)stat('snowDrive',sp*dt);
     if(sp>6&&G.frame%2===0){const fx=sin(c.th),fz=cos(c.th),bk=c.T.L*.4;for(const sd of[-1,1])emit(c.x-fx*bk+fz*sd*c.T.W*.42,.15,c.z-fz*bk-fx*sd*c.T.W*.42,-c.vx*.12+(rnd()-.5),.8+rnd()*.6,-c.vz*.12+(rnd()-.5),.16,.6,.96,.55*WX.cover);}}
   // hints
   G.winterHint='';
