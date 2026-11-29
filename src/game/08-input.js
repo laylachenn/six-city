@@ -71,7 +71,7 @@ const hintEl=$('hint').firstElementChild,msgEl=$('msg');
 function flash(t,dur){msgEl.textContent=t;msgEl.style.opacity=1;G.msgT=dur||1.8;}
 
 function toggleCar(){
-  if(G.busy||G.ride)return;
+  if(G.busy||G.ride||__late.chuteActive)return;
   if(G.tram){__late.leaveTram();return;}
   if(G.car&&G.car.heli){__late.leaveHeli();return;}
   if(G.car&&G.car.boat){__late.leaveBoat();return;}
@@ -99,6 +99,7 @@ function toggleCar(){
 }
 function stepPlayer(dt){
   if(G.uiOpen){player.amp*=.85;G.focusSpeed=0;return;}
+  if(__late.chuteStep?.(dt))return; // on a ledge, falling or under a parachute (35-chute.js)
   if(__late.skateStep?.(dt))return; // on the ice at a winter rink (32-winter.js)
   const p=player,ox=p.x,oz=p.z,fw=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),rt=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
   const fx=sin(__gs.camYaw),fz=cos(__gs.camYaw);let dx=fx*fw-fz*rt,dz=fz*fw+fx*rt;const l=hypot(dx,dz);

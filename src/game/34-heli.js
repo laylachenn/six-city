@@ -93,7 +93,7 @@ function boardHeli(c){
   if(!roof){go();return;}
   G.busy=true;$('fade').style.opacity=1;setTimeout(()=>{go();__late.camT.set(c.x,c.y+1.6,c.z);$('fade').style.opacity=0;G.busy=false;},600);}
 function leaveHeli(){const c=G.car;
-  if(!c.grounded){flash(c.dead?'Brace for impact!':'Land first to get out',1.4);return;}
+  if(!c.grounded){if(!__late.bailOut?.(c))flash(c.dead?'Brace for impact!':'Land first to get out',1.4);return;} // in the air: bail out with a parachute (35-chute.js)
   if(hypot(c.vx,c.vz)>3){flash('Slow down to get out',1.2);return;}
   const out=(x,z,th)=>{player.x=x;player.z=z;player.y=groundH(x,z);player.vy=0;player.th=th;player.hidden=false;__gs.FX=x;__gs.FZ=z;c.mode=c.dead?'wreck':'parked';G.car=null;};
   const dr=doorOf(c);
@@ -198,7 +198,7 @@ function syncHelis(dt){
     c.beacon.material.color.setRGB(!c.dead&&(c.rpm>.1||night>.05)&&((t/700+c.seed)%1)<.15?3:.2,0,0);}
   lampMat.color.setRGB(night>.05?2.4:.2,night>.05?1.7:.15,0);
   G.heliHint='';const c=G.car;
-  if(c&&c.heli){if(c.dead&&!c.grounded)G.heliHint='Engine failure — going down!';
+  if(c&&c.heli){if(c.dead&&!c.grounded)G.heliHint=c.y-c.surf>=25?'Engine failure — press F to bail out!':'Engine failure — going down!';
     else if(c.grounded&&c.rpm<HL.H.LIFT&&c.hp>0)G.heliHint='Rotor spooling up… hold Space to lift off';
     else if(c.grounded&&c.hp>0)G.heliHint=(doorOf(c)?'Press F to get out and take the stairs down':'Press F to get out')+' · Space to lift off';
     else if(c.grounded)G.heliHint='Wrecked — press F to get out';}
@@ -213,4 +213,4 @@ if(TEST){window.__heli=()=>({pads:PADS.map(p=>({id:p.id,x:p.x|0,z:p.z|0,y:+p.y.t
     car:G.car&&G.car.heli?HELIS.indexOf(G.car):-1,flying:heliFlying(),police:HELI.on?{x:HELI.x|0,y:HELI.y|0,z:HELI.z|0,s:HELI.state}:null,landed:SAVE.heliPads,stats:{d:SAVE.stats.heliDist|0,n:SAVE.stats.heliFlights|0}});
   window.__heliGo=i=>{const c=HELIS[i],dr=doorOf(c);player.x=dr?dr.x:c.x+3;player.z=dr?dr.z:c.z;player.hidden=false;G.car=null;boardHeli(c);return c.T.name;};}
 
-export { HELIS, boardHeli, flyHeli, heliFlying, heliPins, heliTotals, leaveHeli, nearHeli, placeHeli, stepHelis, syncHelis };
+export { HELIS, boardHeli, surfAt, flyHeli, heliFlying, heliPins, heliTotals, leaveHeli, nearHeli, placeHeli, stepHelis, syncHelis };

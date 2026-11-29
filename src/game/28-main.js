@@ -86,7 +86,7 @@ function update(dt){
   else spot.intensity=0;
   WIND.value+=dt;  waterMat.normalMap.offset.x+=dt*.012;waterMat.normalMap.offset.y+=dt*.008;
   jobBeacon.scale.x=jobBeacon.scale.z=1+sin(G.sigT*4)*.08;
-  syncCars();syncHarbour();__late.syncHelis?.(dt);syncBikes();syncPeds();syncCops();syncGangCaps();stepParticles(dt);stepAudio();stepRadio(dt);stepCombat(dt);if(player.punchT>0)player.punchT-=dt;
+  syncCars();syncHarbour();__late.syncHelis?.(dt);__late.syncChute?.(dt);syncBikes();syncPeds();syncCops();syncGangCaps();stepParticles(dt);stepAudio();stepRadio(dt);stepCombat(dt);if(player.punchT>0)player.punchT-=dt;
 }
 
 let last=performance.now(),fAcc=0,fN=0,fps=60;__gs.holdRender=false;let prT=0,lowN=0,highN=0;

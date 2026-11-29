@@ -183,6 +183,7 @@ function pedPose(p){
   if(p.isPlayer&&p.ride&&__late.G.car===p.ride){const b=p.ride; // on a bike: seated, hands on the bars; pedalling on a city bike
     if(b.T.pedal){const a=b.spin*.5;return{legs:[{hip:-1.05+sin(a)*.38,knee:1.2+cos(a)*.45},{hip:-1.05-sin(a)*.38,knee:1.2-cos(a)*.45}],arms:[{sw:-1.0,el:-.3,spl:.2},{sw:-1.0,el:-.3,spl:-.2}]};}
     return{legs:[{hip:-1.3,knee:1.75},{hip:-1.3,knee:1.75}],arms:[{sw:-1.15,el:-.4,spl:.3},{sw:-1.15,el:-.4,spl:-.3}]};}
+  if(p.isPlayer&&p.chute)return p.chute; // freefall or under a parachute (35-chute.js)
   if(p.isPlayer||p.hidden)return null;
   if(p.lie>.35){const r=p.rs??.5;return{legs:[{hip:-.3*r,knee:.2+r*.6},{hip:.2-.3*r,knee:.7-r*.5}],arms:[{sw:-.3-r*.9,el:-.2-r*.7,spl:1.05+r*.5},{sw:-1.2+r*.9,el:-.7+r*.4,spl:-(1+(1-r)*.6)}]};} // limp, splayed on the ground
   if(p.gang&&p.gang.hostile)return{arms:[{sw:-1.4,el:-.45,spl:-.3},{sw:-1.5,el:-.05,spl:.05}]}; // both hands on the gun

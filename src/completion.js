@@ -6,7 +6,7 @@
 // A snapshot is a plain object:
 //   { storyDone, missions:{done,total}, heists:{done,total}, stats:{...SAVE.stats}, guns:{own,total},
 //     homes:{own,total}, biz:{own,total}, turf:{mine,total}, gigs:{trips,best,ratings:[]},
-//     races:{won,total}, jumps:{done,total}, pads:{done,total} }
+//     races:{won,total}, jumps:{done,total}, pads:{done,total}, base:{done,bulls,total} }
 // Anything missing counts as zero.
 
 export const CATS = [
@@ -15,6 +15,7 @@ export const CATS = [
   { id: 'wheels', name: 'Wheels', icon: '🏁' },
   { id: 'money', name: 'Money', icon: '💼' },
   { id: 'city', name: 'City life', icon: '🏙️' },
+  { id: 'sky', name: 'Up high', icon: '🪂' },
   { id: 'winter', name: 'Winter', icon: '❄️' },
   { id: 'casino', name: 'The Lucky Six', icon: '🎰' },
 ];
@@ -41,8 +42,6 @@ export const GOALS = [
 
   { id: 'races', cat: 'wheels', w: 6, name: 'Street King', desc: 'Win every street race', need: s => part(s, 'races', 'total'), have: s => part(s, 'races', 'won') },
   { id: 'jumps', cat: 'wheels', w: 5, name: 'Air Time', desc: 'Land every stunt jump', need: s => part(s, 'jumps', 'total'), have: s => part(s, 'jumps', 'done') },
-  { id: 'pads', cat: 'wheels', w: 3, name: 'Frequent Flyer', desc: 'Land a helicopter on every helipad', need: s => part(s, 'pads', 'total'), have: s => part(s, 'pads', 'done') },
-  { id: 'flown', cat: 'wheels', w: 2, name: 'Up in the Air', desc: 'Fly 25 km in a helicopter', need: 25000, have: s => st(s, 'heliDist') },
   { id: 'bikes', cat: 'wheels', w: 1, name: 'Pedal Power', desc: 'Take 5 bike-share rides', need: 5, have: s => st(s, 'rides') },
 
   { id: 'homes', cat: 'money', w: 3, name: 'Landlord', desc: 'Own every home', need: s => part(s, 'homes', 'total'), have: s => part(s, 'homes', 'own') },
@@ -60,6 +59,12 @@ export const GOALS = [
   { id: 'meals', cat: 'city', w: 1, name: 'Foodie', desc: 'Eat 10 meals', need: 10, have: s => st(s, 'meals') },
   { id: 'clothes', cat: 'city', w: 1, name: 'Fresh Fit', desc: 'Buy 10 pieces of clothing', need: 10, have: s => st(s, 'clothes') },
   { id: 'cuts', cat: 'city', w: 1, name: 'New Look', desc: 'Get 3 haircuts or colours', need: 3, have: s => st(s, 'cuts') },
+
+  { id: 'pads', cat: 'sky', w: 3, name: 'Frequent Flyer', desc: 'Land a helicopter on every helipad', need: s => part(s, 'pads', 'total'), have: s => part(s, 'pads', 'done') },
+  { id: 'flown', cat: 'sky', w: 2, name: 'Up in the Air', desc: 'Fly 25 km in a helicopter', need: 25000, have: s => st(s, 'heliDist') },
+  { id: 'base', cat: 'sky', w: 5, name: 'Leap of Faith', desc: 'Land on target at every BASE jump', need: s => part(s, 'base', 'total'), have: s => part(s, 'base', 'done') },
+  { id: 'bulls', cat: 'sky', w: 2, name: 'Dead Centre', desc: 'Land 3 BASE jumps in the bullseye', need: s => Math.min(3, part(s, 'base', 'total')), have: s => part(s, 'base', 'bulls') },
+  { id: 'bail', cat: 'sky', w: 1, name: 'Geronimo', desc: 'Bail out of a helicopter in the air', need: 1, have: s => st(s, 'bails') },
 
   { id: 'skate', cat: 'winter', w: 1, name: 'Rink Rat', desc: 'Skate 10 laps of a rink in winter', need: 10, have: s => st(s, 'skateLaps') },
   { id: 'snowballs', cat: 'winter', w: 1, name: 'Snowball Fight', desc: 'Hit 15 people with snowballs', need: 15, have: s => st(s, 'snowballs') },

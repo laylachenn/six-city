@@ -361,7 +361,7 @@ function fateCard(t,where,lines,arrest){const f=$('fate');f.querySelector('h1').
 function respawn(text){
   if(G.busy)return;const arrest=text==='ARRESTED',stars=max(1,wLvl()),street=!__gs.IN,ARM=__late.ARM;
   const fac=CU.nearest(arrest?SPOTS.stations:SPOTS.hospitals,__gs.FX,__gs.FZ);
-  if(__gs.IN)__late.exitInterior(true);if(__late.PANEL)__late.closePanel();if(__late.MS)__late.failMission(arrest?'You were arrested':'You were knocked out');G.busy=true;
+  __late.chuteReset?.();if(__gs.IN)__late.exitInterior(true);if(__late.PANEL)__late.closePanel();if(__late.MS)__late.failMission(arrest?'You were arrested':'You were knocked out');G.busy=true;
   __late.closeWheel(false);__late.closePhone(false);__late.endPhoto();G.armor=0;
   let o,lines;
   if(arrest){o=CU.arrested({stars,cash:G.cash,own:ARM.own,time:G.time});o.names=o.seized.map(i=>__late.WEAPONS[i].n);lines=CU.fateLines('arrest',o);}

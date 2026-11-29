@@ -21,7 +21,8 @@ function snap(){const m=MISSIONS.filter(q=>!q.heist&&!q.prep),h=MISSIONS.filter(
     missions:{done:m.filter(q=>d(q.id)).length,total:m.length},heists:{done:h.filter(q=>d(q.id)).length,total:h.length},
     guns:{own:ARM.own.filter(Boolean).length,total:WEAPONS.length},homes:{own:(SAVE.homes||[]).length,total:HOUSES.length},
     biz:{own:Object.keys(SAVE.biz||{}).length,total:BIZ.length},turf:{mine:Object.values(T).filter(o=>o==='you').length,total:Object.keys(T).length},
-    gigs:SAVE.gigs||{},races:rj.races,jumps:rj.jumps,pads:__late.heliTotals?__late.heliTotals():{done:0,total:0}};}
+    gigs:SAVE.gigs||{},races:rj.races,jumps:rj.jumps,pads:__late.heliTotals?__late.heliTotals():{done:0,total:0},
+    base:__late.chuteTotals?__late.chuteTotals():{done:0,bulls:0,total:0}};}
 
 // --- toasts: one at a time, a few seconds each
 const Q=[];let showT=0;

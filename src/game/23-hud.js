@@ -134,9 +134,11 @@ function drawHud(fps){
   else if(G.car&&G.car.boat&&G.car.hp>0&&hypot(G.car.vx,G.car.vz)<3&&spiral(G.car.x,G.car.z,walkable,G.car.T.W/2+7,2))hint='Press F to step ashore';
   else if(G.car&&G.car.hp<=0&&!G.car.heli)hint=G.car.boat?'Engine dead — get near the shore and press F':'Engine dead — press F to get out';
   if(G.heliHint&&(!hint||(G.car&&G.car.heli)))hint=G.heliHint;
+  if(G.chuteHint)hint=G.chuteHint;
   if(!hint&&G.car&&!G.ride){const h=nearHomeGarage();if(h)hint=`Press E to keep this car in your garage (${(SAVE.garage[h.id]||[]).length}/${PR.garageSize(h.id)})`;}
   if(!hint&&G.ttcHint)hint=G.ttcHint;
   if(!hint&&G.ferryHint)hint=G.ferryHint;
+  if(!hint&&G.chuteDoor)hint=G.chuteDoor;
   if(!hint&&G.lifeHint)hint=G.lifeHint;
   if(!hint&&G.winterHint)hint=G.winterHint;
   if(!hint&&G.custodyHint)hint=G.custodyHint;
