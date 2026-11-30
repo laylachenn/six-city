@@ -22,6 +22,14 @@ casino rules are unit-tested:
 npm test
 ```
 
+performance is checked in chrome against `tests/perf-baseline.json`: load time to the play button, and draw calls, triangles, geometries, textures and update time at ten spots around the city:
+
+```
+npm run perf               # compare with the baseline (~45 s)
+npm run perf -- --full     # also a leak check and real frame times (~2 min)
+npm run perf -- --update   # record a new baseline after a change you mean
+```
+
 ## code
 
 no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`) are unit-tested. styles are in `src/style.css`.

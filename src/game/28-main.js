@@ -95,7 +95,7 @@ function frame(now){
   const raw=(now-last)/1000;last=now;const dt=min(.05,max(.001,raw));
   fAcc+=raw;fN++;
   if(fAcc>=.75){fps=round(fN/fAcc);fAcc=0;fN=0;
-    if(G.running){ // adaptive resolution, changed rarely: each change rebuilds the post-processing buffers
+    if(G.running&&!__gs.prLock){ // adaptive resolution, changed rarely: each change rebuilds the post-processing buffers
       prT+=.75;lowN=fps<46?lowN+1:0;highN=fps>=58?highN+1:0;
       if(prT>=2.25&&lowN>=2&&__gs.pr>.6){__gs.pr=max(.6,round((__gs.pr-.2)*20)/20);setPR(__gs.pr);prT=0;lowN=0;}
       else if(prT>=6&&highN>=6&&__gs.pr<__gs.prCap){__gs.pr=min(__gs.prCap,round((__gs.pr+.1)*20)/20);setPR(__gs.pr);prT=0;highN=0;}
@@ -129,6 +129,14 @@ if(TEST)window.__audit=async()=>{const out=[],wait=ms=>new Promise(r=>setTimeout
     exitInterior(true);r.backWalk=walkable(player.x,player.z)&&!solidAt(player.x,1,player.z);out.push(r);}
   const pl=MAP.places.map(p=>{const d=DOORS.find(q=>q.name===p.n||q.name.startsWith(p.n.split(' (')[0]));let x=d?d.at[0]+d.n[0]*2.5:p.c[0],z=d?d.at[1]+d.n[1]*2.5:p.c[1];let s=walkable(x,z)&&!solidAt(x,1,z)?null:curbSpot(x,z,'walk');if(s){x=s.x;z=s.z;}s=safeSpot(x,z);x=s.x;z=s.z;return{n:p.n,ok:walkable(x,z)&&!solidAt(x,1,z),d:s?hypot(s.x-p.c[0],s.z-p.c[1])|0:-1};}).filter(p=>!p.ok);
   return{doors:out,badPlaces:pl};};
+// tools/perf.mjs: pin the resolution so numbers compare, then time the update and the render (readPixels waits for the GPU)
+if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
+  update(n){const t=performance.now();for(let k=0;k<n;k++)update(1/60);return(performance.now()-t)/n;},
+  render(n){const gl=renderer.getContext(),px=new Uint8Array(4);let s=0;for(let k=0;k<n;k++){const t=performance.now();renderFrame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);s+=performance.now()-t;}return s/n;},
+  counts(){renderer.info.autoReset=false;renderer.info.reset();renderFrame();renderer.info.autoReset=true;const m=renderer.info.memory;
+    let objs=0;scene.traverse(()=>objs++);return{calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:m.geometries,tex:m.textures,progs:renderer.info.programs.length,objs,cars:cars.length,peds:peds.length};},
+  stream(x,z){streamTick(x,z,true);},
+  get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;}};
 if(TEST)window.__prof={scene,get landMat(){return landMat;},CULL,aoPass,renderPass,setPR};
 if(TEST)window.__front=()=>{let n=0,ok=0;for(const c of STRM.list){if(c.lod!==1||!c.shops)continue;for(const s of c.shops){for(const t of[.1,.5,.9]){n++;player.x=s.ax+(s.bx-s.ax)*t+s.nx*1.4;player.z=s.az+(s.bz-s.az)*t+s.nz*1.4;const q=nearShop();if(q&&q.n===s.n)ok++;}}}return ok+'/'+n;};
 if(TEST)window.__props=()=>{const out=[];scene.traverse(o=>{if(o.isInstancedMesh&&PROPS&&Object.values(PROPS).some(p=>p.geo===o.geometry)&&o.count){const m=new THREE.Matrix4();o.getMatrixAt(0,m);const v=new THREE.Vector3().setFromMatrixPosition(m);out.push([Object.keys(PROPS).find(k=>PROPS[k].geo===o.geometry),v.x|0,v.z|0]);}});return out.slice(0,40);};

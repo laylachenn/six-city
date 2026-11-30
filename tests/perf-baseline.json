@@ -1,0 +1,145 @@
+{
+ "when": "2026-11-30T07:51:31.878Z",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+ "load": {
+  "ms": 4989,
+  "stages": {
+   "page": 36,
+   "Loading engine": 148,
+   "Fetching the map": 258,
+   "Painting textures": 1,
+   "Laying out streets": 553,
+   "Mapping sidewalks": 1258,
+   "Raising landmarks": 288,
+   "Planting parks": 1035,
+   "Parking cars": 76,
+   "Filling the sidewalks": 11,
+   "Almost there": 19,
+   "Furnishing interiors": 486,
+   "Finishing up": 415,
+   "Warming up": 405
+  }
+ },
+ "spots": {
+  "yonge-dundas": {
+   "calls": 1175,
+   "tris": 3186277,
+   "geos": 1104,
+   "tex": 357,
+   "progs": 93,
+   "objs": 34815,
+   "cars": 48,
+   "peds": 25,
+   "updateMs": 0.5573333332935969,
+   "renderMs": 24.589999999602636
+  },
+  "financial": {
+   "calls": 999,
+   "tris": 3200180,
+   "geos": 1258,
+   "tex": 369,
+   "progs": 93,
+   "objs": 34793,
+   "cars": 45,
+   "peds": 25,
+   "updateMs": 0.5529999999205272,
+   "renderMs": 24.113333332538605
+  },
+  "union": {
+   "calls": 761,
+   "tris": 2409535,
+   "geos": 1234,
+   "tex": 368,
+   "progs": 93,
+   "objs": 34727,
+   "cars": 36,
+   "peds": 25,
+   "updateMs": 0.43466666658719383,
+   "renderMs": 20.856666668256125
+  },
+  "skyline-aerial": {
+   "calls": 701,
+   "tris": 1819549,
+   "geos": 1080,
+   "tex": 363,
+   "progs": 94,
+   "objs": 34689,
+   "cars": 40,
+   "peds": 25,
+   "updateMs": 0.3869999998807907,
+   "renderMs": 19.866666668653487
+  },
+  "harbour": {
+   "calls": 1195,
+   "tris": 3665335,
+   "geos": 1369,
+   "tex": 395,
+   "progs": 94,
+   "objs": 34622,
+   "cars": 70,
+   "peds": 25,
+   "updateMs": 0.5306666668256124,
+   "renderMs": 25.923333332935968
+  },
+  "kensington": {
+   "calls": 1101,
+   "tris": 3456371,
+   "geos": 1406,
+   "tex": 404,
+   "progs": 94,
+   "objs": 34743,
+   "cars": 55,
+   "peds": 25,
+   "updateMs": 0.5593333333730698,
+   "renderMs": 24.45333333214124
+  },
+  "north-york": {
+   "calls": 530,
+   "tris": 2033527,
+   "geos": 872,
+   "tex": 373,
+   "progs": 94,
+   "objs": 34027,
+   "cars": 45,
+   "peds": 25,
+   "updateMs": 0.36,
+   "renderMs": 18.990000001589458
+  },
+  "casino": {
+   "calls": 186,
+   "tris": 1080608,
+   "geos": 889,
+   "tex": 381,
+   "progs": 96,
+   "objs": 34048,
+   "cars": 45,
+   "peds": 25,
+   "updateMs": 0.4130000001192093,
+   "renderMs": 16.57666666507721
+  },
+  "night-downtown": {
+   "calls": 1126,
+   "tris": 2919819,
+   "geos": 1211,
+   "tex": 403,
+   "progs": 96,
+   "objs": 34826,
+   "cars": 48,
+   "peds": 25,
+   "updateMs": 0.43533333341280617,
+   "renderMs": 22.90333333412806
+  },
+  "winter-snow": {
+   "calls": 1053,
+   "tris": 2881901,
+   "geos": 1132,
+   "tex": 348,
+   "progs": 94,
+   "objs": 34802,
+   "cars": 36,
+   "peds": 25,
+   "updateMs": 0.6546666665871939,
+   "renderMs": 23.22666666706403
+  }
+ }
+}

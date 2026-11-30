@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "perf": "node tools/perf.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0"
   }
 }
