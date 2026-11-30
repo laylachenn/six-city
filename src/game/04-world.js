@@ -687,7 +687,7 @@ function addVol(v){
   const ar=abs(polyArea(p)),[cx,cz]=polyCen(p),hx=hsh(cx,cz);
   const far=!!v.f;
   if(far&&v.h<26)return;
-  if(__gs.LODF&&!v.n&&(v.h<8||ar<40))return; // far tiles leave out (unnamed) sheds, garages and kiosks
+  if(__gs.LODF&&!v.n&&!v.tb&&(v.h<8||ar<40))return; // far tiles leave out (unnamed) sheds, garages and kiosks, but never the base under a tower
   const LS=lmStyle(v)||distillery(v,cx,cz),opt=(LS&&LS[3])||{},arch=LS?'':archOf(v,p,ar,cx,cz);
   let [st,tint,vr]=LS?[LS[0],LS[1]]:pickStyle(v,ar,hx,arch);
   if(!tint)tint=st<6?TINTS[st][floor(hx*997)%TINTS[st].length]:st>=10?WHITE:st===STY.CN?C3(.92,.92,.9):(parseCol(v.col)||C3(.62,.6,.57));

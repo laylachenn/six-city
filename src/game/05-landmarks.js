@@ -209,7 +209,9 @@ let clockMat=null;
 
 /* --- streaming: building tiles are built around the camera a few at a time, and dropped again far away ---
    Normal tiles are 400 m: full detail within ~600 m, a lighter version (no shopfronts, awnings or sheds, no shadows) out to ~1.45 km.
-   Towers 70 m and up live in 1 km tiles that stay out to ~4.6 km so the skyline is always there. */
+   Towers 70 m and up live in 1 km tiles that stay out to ~4.6 km so the skyline is always there: full detail within ~600 m too, then
+   the lighter version without the ledges, sills and slabs (under a pixel that far out), but still casting shadows, since a tower
+   toward the sun can shade the street you're on. */
 const STRM={cells:new Map(),list:[],jobs:[],job:null,px:1e9,pz:1e9,t:0};
 {const add=v=>{const [x,z]=polyCen(v.p),tall=v.h>=70||!!v.tb,S=tall?1000:400,i=floor(x/S),j=floor(z/S),k=(tall?'T':'')+i+','+j;
    let c=STRM.cells.get(k);if(!c){c={tall,S,x:(i+.5)*S,z:(j+.5)*S,vols:[],lod:-1,meshes:[]};STRM.cells.set(k,c);STRM.list.push(c);}c.vols.push(v);};
@@ -217,7 +219,7 @@ const STRM={cells:new Map(),list:[],jobs:[],job:null,px:1e9,pz:1e9,t:0};
  for(const p of MAP.platforms)add({p,b:0,h:1.1,k:'platform',rs:0,col:'#a9a6a0',n:''});}
 const NEAR_R=600,FAR_R=1450,DROP_R=1650,TALL_R=4600,TALL_DROP=5200;
 const cellDist=(c,x,z)=>{const h=c.S/2;return hypot(max(0,abs(x-c.x)-h),max(0,abs(z-c.z)-h));};
-function wantLod(c,d){if(c.tall)return d<TALL_R?1:d>TALL_DROP?-1:c.lod;
+function wantLod(c,d){if(c.tall){if(d>TALL_DROP)return -1;if(d<NEAR_R||(c.lod===1&&d<NEAR_R+80))return 1;return d<TALL_R?0:c.lod;}
   if(d<NEAR_R||(c.lod===1&&d<NEAR_R+80))return 1;if(d<FAR_R)return 0;return d>DROP_R?-1:c.lod;}
 function dropCell(c){for(const m of c.meshes){scene.remove(m);m.geometry.dispose();}for(const pg of c.signs||[]){if(pg.mat){pg.mat.map.dispose();pg.mat.dispose();SIGNMATS.delete(pg.mat);}}c.meshes=[];c.signs=null;c.shops=null;c.lod=-1;}
 function streamPlan(x,z){STRM.jobs.length=0;
@@ -232,7 +234,7 @@ function streamWork(ms,nearOnly){const t0=performance.now();
     const J=STRM.job,V=J.c.vols,save=__gs.BCH;__gs.BCH=J.bch;__gs.LODF=J.lod===0;
     for(let n=0;J.i<V.length&&n<16;n++)addVol(V[J.i++]);
     __gs.BCH=save;__gs.LODF=false;
-    if(J.i>=V.length){const ms2=meshesOf(J.bch,J.lod===1);dropCell(J.c);J.c.meshes=ms2;J.c.signs=J.bch.signs||null;J.c.shops=J.bch.shops||null;for(const m of ms2)scene.add(m);J.c.lod=J.lod;STRM.job=null;}}}
+    if(J.i>=V.length){const ms2=meshesOf(J.bch,J.lod===1||J.c.tall);dropCell(J.c);J.c.meshes=ms2;J.c.signs=J.bch.signs||null;J.c.shops=J.bch.shops||null;for(const m of ms2)scene.add(m);J.c.lod=J.lod;STRM.job=null;}}}
 // force: build everything close to (x,z) right now (start-up, teleports); otherwise a few ms of work per frame
 function streamTick(x,z,force){
   if(force||hypot(x-STRM.px,z-STRM.pz)>40||++STRM.t%30===0)streamPlan(x,z);
