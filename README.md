@@ -32,7 +32,7 @@ npm run perf -- --update   # record a new baseline after a change you mean
 
 ## code
 
-no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`) are unit-tested. styles are in `src/style.css`.
+no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`) are unit-tested. styles are in `src/style.css`. the building facade textures are drawn in background workers while the city loads (`src/texgen.js` draws them, `src/texworker.js` runs it, `src/facades.js` starts the workers and falls back to the main thread).
 
 ## controls
 

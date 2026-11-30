@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { __gs, __late, later } from './shared.js';
 import { C3, EDGES, MAP, MAXANISO, NODES, PI, PLAY, R, REAL, REAL_SIZE, TEST, abs, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realGround, realTex, realWall, round, rr, scene, sin, sqrt, stage } from './01-core.js';
 import { night } from './02-sky.js';
-import { FVAR, SHOPS, SHOPV, facadeTextures, facadeVariant, noiseTexture, normalFromHeight, paverTexture, shopTextures, speckle, strH, tex, waterNormal } from './03-textures.js';
+import { FVAR, SHOPS, SHOPV, facadeSets, noiseTexture, normalFromHeight, paverTexture, shopTextures, speckle, strH, tex, waterNormal } from './03-textures.js';
 later({onIsland:()=>onIsland}); // for earlier modules, read when called
 
 /* ============================== world (built from OpenStreetMap data) ============================== */
@@ -746,7 +746,7 @@ function addVol(v){
   const endG=rs===2?rg:bgb(key,STY.PLAIN),endC=rs===2?rc:C3(.5,.32,.25).multiply(tint);
   endG.tri(P[1],P[2],m1,nrmOf(P[1],P[2],m1,out(P[1],P[2])),endC);endG.tri(P[3],P[0],m3,nrmOf(P[3],P[0],m3,out(P[3],P[0])),endC);
 }
-const FT=[0,1,2,3,4,5].map(s=>facadeTextures(s)),STX=shopTextures(),LT=landmarkTextures();
+const FS=await facadeSets(),FT=[0,1,2,3,4,5].map(s=>FS.get('f'+s)),STX=shopTextures(),LT=landmarkTextures();
 const facMat=T=>new THREE.MeshStandardMaterial({map:T.map,normalMap:T.nrm,roughnessMap:T.orm,metalnessMap:T.orm,roughness:1,metalness:.85,envMapIntensity:.75,emissive:0xffffff,emissiveMap:T.emis,emissiveIntensity:0,vertexColors:true});
 const facMats=[...FT,STX].map(facMat);
 const lmMats={};for(const k in LT)lmMats[k]=facMat(LT[k]);
@@ -813,7 +813,7 @@ if(glassK>0.){float day=uAtB.z*(1.-.45*uAtB.w);
 realWall(facMats[1],'white_sandstone_blocks_02',FTILE[1],.85);realWall(facMats[2],'red_brick_03',FTILE[2],1);realWall(facMats[3],'concrete_wall_008',FTILE[3],.45);
 realWall(lmMats[STY.ARCH],'large_sandstone_blocks',FTILE[STY.ARCH],.8);for(const s of[STY.RIB,STY.BRUT,STY.STAD])realWall(lmMats[s],'concrete_wall_008',FTILE[s],.6);
 for(let k=0;k<6;k++)facadeFX(facMats[k],k);
-const facVar={};for(const st in FVAR)for(let vr=1;vr<=FVAR[st];vr++){const k=+st,m=facMat(facadeVariant(k,vr));
+const facVar={};for(const st in FVAR)for(let vr=1;vr<=FVAR[st];vr++){const k=+st,m=facMat(FS.get('v'+k+vr));
   if(k===2)realWall(m,'red_brick_03',FTILE[2],vr===3?.7:1);if(k===1)realWall(m,vr===1?'white_sandstone_blocks_02':'concrete_wall_008',FTILE[1],vr===1?.75:.5);if(k===3&&vr===3)realWall(m,'concrete_wall_008',FTILE[3],.4);
   facadeFX(m,k,k===3&&vr===3?.3:k===0?0:undefined);facVar[k+100*vr]=m;}
 const plainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.05});

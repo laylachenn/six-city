@@ -1,6 +1,11 @@
 // Six City — core. One of the game's modules; they load in numbered order (src/game/index.js).
 import * as THREE from 'three';
 import { __gs, __late } from './shared.js';
+import { startFacades } from '../facades.js';
+
+const GFX=(()=>{const m=location.search.match(/gfx=(\w+)/);if(m)return m[1];try{return localStorage.getItem('sixcity-gfx')||'classic';}catch(e){return 'classic';}})();
+// the building facade textures start drawing in background workers now, while everything else downloads and builds (src/facades.js)
+const FACADES=startFacades(GFX==='real');
 
 let N8AOPass=null;try{({N8AOPass}=await import('n8ao'));}catch(e){console.warn('ambient occlusion unavailable',e);} // optional: the game runs without it
 
@@ -122,7 +127,6 @@ SC.alphatest_fragment=`#if defined(LEAFY)&&defined(USE_FOG)
 #endif
 `+SC.alphatest_fragment;}
 /* ============================== graphics mode: Classic (painted textures) or Realistic (photo-scanned CC0 materials + models from Poly Haven) ============================== */
-const GFX=(()=>{const m=location.search.match(/gfx=(\w+)/);if(m)return m[1];try{return localStorage.getItem('sixcity-gfx')||'classic';}catch(e){return 'classic';}})();
 const RT={}; // real textures, keyed by Poly Haven id
 const REAL_SIZE={red_brick_03:1,white_sandstone_blocks_02:2,large_sandstone_blocks:3,concrete_wall_008:2.71,asphalt_02:3,concrete_pavement:1.8,leafy_grass:2,gravel_concrete:2.12,bark_brown_02:1}; // metres per tile
 let REAL=GFX==='real';
@@ -146,4 +150,4 @@ function realGround(mat,id,str,paintAware,lum){if(!REAL||!RT[id])return mat;cons
   mat.customProgramCacheKey=()=>'rg'+id+(paintAware?1:0)+(lum?1:0)+(prev.toString().length);return mat;}
 const realTex=(id,repeat,k='diff')=>{const t=RT[id][k].clone();t.needsUpdate=true;t.repeat.set(repeat,repeat);return t;};
 
-export { $, ATM, C3, CURB, EDGES, MAP, MAXANISO, N8AOPass, NODES, PI, PLAY, QUAL, R, REAL, REAL_SIZE, RT, TEST, abs, atan2, camera, canvas, ceil, clamp, cos, cv, exp, floor, groundH, hypot, lerp, max, menuShow, min, mkRng, pick, realGround, realTex, realWall, renderer, ri, rnd, round, rpick, rr, scene, sign, sin, smooth, sqrt, stage, wrap };
+export { $, ATM, C3, CURB, EDGES, FACADES, GFX, MAP, MAXANISO, N8AOPass, NODES, PI, PLAY, QUAL, R, REAL, REAL_SIZE, RT, TEST, abs, atan2, camera, canvas, ceil, clamp, cos, cv, exp, floor, groundH, hypot, lerp, max, menuShow, min, mkRng, pick, realGround, realTex, realWall, renderer, ri, rnd, round, rpick, rr, scene, sign, sin, smooth, sqrt, stage, wrap };
