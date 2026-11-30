@@ -18,14 +18,29 @@ function instanced(geo,mat,mats,cols,shadow){
   mats.forEach((m,k)=>{im.setMatrixAt(k,m);if(cols)im.setColorAt(k,cols[k]);});
   im.castShadow=!!shadow;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);return im;
 }
+// an instanced mesh straight from packed matrices (16 floats each) and colours (3 floats each, or null)
+function packedInstanced(geo,mat,mf,cf,shadow){
+  const im=new THREE.InstancedMesh(geo,mat,0);im.instanceMatrix=new THREE.InstancedBufferAttribute(mf,16);im.count=mf.length/16;
+  if(cf)im.instanceColor=new THREE.InstancedBufferAttribute(cf,3);
+  im.castShadow=!!shadow;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);return im;
+}
+// things drawn only within a radius of the camera (rmin2: only beyond that). An entry with make and no o yet is built the first
+// time it comes into range: most of the props' 27,000 chunk meshes are never near the camera in a session, so they aren't built at load
 const CULL=[];
-function cullTick(){const cx=camera.position.x,cz=camera.position.z;for(const q of CULL){const dx=q.x-cx,dz=q.z-cz,d2=dx*dx+dz*dz;q.o.visible=d2<q.r2&&d2>=(q.rmin2||0);}}
+function cullTick(){const cx=camera.position.x,cz=camera.position.z;for(const q of CULL){const dx=q.x-cx,dz=q.z-cz,d2=dx*dx+dz*dz,on=d2<q.r2&&d2>=(q.rmin2||0);
+  if(q.o)q.o.visible=on;else if(on){q.o=q.make();q.make=null;}}}
 const CH_SIZE=300;
 function chunkedInstanced(geo,mat,items,shadow,radius,rmin){ // items: {x,z,m,c}; rmin: only drawn beyond this (far level of detail)
-  const groups=new Map(); // number keys (no strings to build): 912k items go through here at load
-  for(const it of items){const i=floor(it.x/CH_SIZE),j=floor(it.z/CH_SIZE),k=(i+32768)*65536+j+32768;let G=groups.get(k);if(!G)groups.set(k,G={i,j,m:[],c:it.c?[]:null});G.m.push(it.m);if(G.c)G.c.push(it.c);}
-  for(const G of groups.values()){const im=instanced(geo,mat,G.m,G.c,shadow);
-    if(radius)CULL.push({o:im,x:(G.i+.5)*CH_SIZE,z:(G.j+.5)*CH_SIZE,r2:radius*radius,rmin2:(rmin||0)**2});}
+  // group by 300 m chunk (number keys: ~900k items go through here at load), packing matrices and colours as the meshes will hold them
+  const groups=new Map(),key=it=>(floor(it.x/CH_SIZE)+32768)*65536+floor(it.z/CH_SIZE)+32768;
+  for(const it of items){const k=key(it);let G=groups.get(k);if(!G)groups.set(k,G={i:floor(it.x/CH_SIZE),j:floor(it.z/CH_SIZE),n:0,col:!!it.c});G.n++;}
+  for(const G of groups.values()){G.mf=new Float32Array(G.n*16);G.cf=G.col?new Float32Array(G.n*3):null;G.n=0;}
+  for(const it of items){const G=groups.get(key(it));it.m.toArray(G.mf,G.n*16);if(G.cf)it.c.toArray(G.cf,G.n*3);G.n++;}
+  let first=true;
+  for(const G of groups.values()){const make=()=>packedInstanced(geo,mat,G.mf,G.cf,shadow);
+    // without a radius it's always drawn; otherwise build on demand, except the first chunk, so the shader warm-up sees this material
+    if(!radius){make();continue;}
+    CULL.push({o:first?make():null,make,x:(G.i+.5)*CH_SIZE,z:(G.j+.5)*CH_SIZE,r2:radius*radius,rmin2:(rmin||0)**2});first=false;}
 }
 
 /* --- geometry helpers --- */
