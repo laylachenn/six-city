@@ -10,6 +10,7 @@ import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars,
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
 import { charsReady } from './09-characters.js';
+import * as AR from '../adaptres.js';
 import { stepGarage, stepJob, stepPolice, stepWanted, syncCops } from './10-police.js';
 import { MISSIONS, MS, SAVE, blistEl, closeBoard, drawTracker, nextStep, openBoard, startMission, stepMission } from './11-missions.js';
 import { CUT, stepCut, stepCutPend, stepGivers } from './12-story.js';
@@ -89,18 +90,14 @@ function update(dt){
   syncCars();syncHarbour();__late.syncHelis?.(dt);__late.syncChute?.(dt);syncBikes();syncPeds();syncCops();syncGangCaps();stepParticles(dt);stepAudio();stepRadio(dt);stepCombat(dt);if(player.punchT>0)player.punchT-=dt;
 }
 
-let last=performance.now(),fAcc=0,fN=0,fps=60;__gs.holdRender=false;let prT=0,lowN=0,highN=0;
+let last=performance.now(),fAcc=0,fN=0,fps=60;__gs.holdRender=false;const ADR=AR.create();
 function frame(now){
   requestAnimationFrame(frame);
   const raw=(now-last)/1000;last=now;const dt=min(.05,max(.001,raw));
-  fAcc+=raw;fN++;
-  if(fAcc>=.75){fps=round(fN/fAcc);fAcc=0;fN=0;
-    if(G.running&&!__gs.prLock){ // adaptive resolution, changed rarely: each change rebuilds the post-processing buffers
-      prT+=.75;lowN=fps<46?lowN+1:0;highN=fps>=58?highN+1:0;
-      if(prT>=2.25&&lowN>=2&&__gs.pr>.6){__gs.pr=max(.6,round((__gs.pr-.2)*20)/20);setPR(__gs.pr);prT=0;lowN=0;}
-      else if(prT>=6&&highN>=6&&__gs.pr<__gs.prCap){__gs.pr=min(__gs.prCap,round((__gs.pr+.1)*20)/20);setPR(__gs.pr);prT=0;highN=0;}
-    }
-  }
+  fAcc+=raw;fN++;if(fAcc>=.75){fps=round(fN/fAcc);fAcc=0;fN=0;}
+  // adaptive resolution (src/adaptres.js): lower when frames are being missed, back up when there's room. Changed rarely:
+  // each change rebuilds the post-processing buffers
+  if(G.running&&!__gs.prLock){const pr=AR.step(ADR,raw,__gs.pr,__gs.prCap);if(pr!==__gs.pr){__gs.pr=pr;setPR(pr);}}
   if(G.running&&!G.mapOpen&&!G.boardOpen){update(WH.open?dt*.25:__gs.slow?dt*.4:dt);if(G.frame%8===0)drawTracker();if(G.frame%3===0)drawMinimap();if(G.frame%4===0)drawHud(fps);}
   else if(G.charOpen)charPreview();
   else if(G.menuCam)update(dt);
@@ -136,7 +133,7 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
   counts(){renderer.info.autoReset=false;renderer.info.reset();renderFrame();renderer.info.autoReset=true;const m=renderer.info.memory;
     let objs=0;scene.traverse(()=>objs++);return{calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:m.geometries,tex:m.textures,progs:renderer.info.programs.length,objs,cars:cars.length,peds:peds.length};},
   stream(x,z){streamTick(x,z,true);},
-  get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;},
+  get pr(){return __gs.pr;},get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;},
   // where this frame's triangles go: by pass (switching each off in turn), then the main view by material
   tris(){const R=renderer.info.render,P=this,frame=()=>P.counts().tris,all=frame();
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;const noShadow=frame();renderer.shadowMap.autoUpdate=true;
