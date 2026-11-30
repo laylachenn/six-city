@@ -11,7 +11,8 @@ later({onIsland:()=>onIsland}); // for earlier modules, read when called
 /* ============================== world (built from OpenStreetMap data) ============================== */
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1),YAX=new THREE.Vector3(0,1,0),XAX=new THREE.Vector3(1,0,0);
 const WHITE=C3(1,1,1),UP=[0,1,0];
-const mat4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(YAX,ry||0),new THREE.Vector3(sx||1,sy||sx||1,sz||sx||1));
+const _mp=new THREE.Vector3(),_mq=new THREE.Quaternion(),_ms=new THREE.Vector3(); // scratch: mat4 runs ~a million times at load
+const mat4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(_mp.set(x,y,z),_mq.setFromAxisAngle(YAX,ry||0),_ms.set(sx||1,sy||sx||1,sz||sx||1));
 function instanced(geo,mat,mats,cols,shadow){
   const im=new THREE.InstancedMesh(geo,mat,max(1,mats.length));im.count=mats.length;
   mats.forEach((m,k)=>{im.setMatrixAt(k,m);if(cols)im.setColorAt(k,cols[k]);});
@@ -21,10 +22,10 @@ const CULL=[];
 function cullTick(){const cx=camera.position.x,cz=camera.position.z;for(const q of CULL){const dx=q.x-cx,dz=q.z-cz,d2=dx*dx+dz*dz;q.o.visible=d2<q.r2&&d2>=(q.rmin2||0);}}
 const CH_SIZE=300;
 function chunkedInstanced(geo,mat,items,shadow,radius,rmin){ // items: {x,z,m,c}; rmin: only drawn beyond this (far level of detail)
-  const groups=new Map();
-  for(const it of items){const k=floor(it.x/CH_SIZE)+','+floor(it.z/CH_SIZE);let L=groups.get(k);if(!L)groups.set(k,L=[]);L.push(it);}
-  for(const [k,L] of groups){const im=instanced(geo,mat,L.map(i=>i.m),L[0].c?L.map(i=>i.c):null,shadow);
-    const [i,j]=k.split(',').map(Number);if(radius)CULL.push({o:im,x:(i+.5)*CH_SIZE,z:(j+.5)*CH_SIZE,r2:radius*radius,rmin2:(rmin||0)**2});}
+  const groups=new Map(); // number keys (no strings to build): 912k items go through here at load
+  for(const it of items){const i=floor(it.x/CH_SIZE),j=floor(it.z/CH_SIZE),k=(i+32768)*65536+j+32768;let G=groups.get(k);if(!G)groups.set(k,G={i,j,m:[],c:it.c?[]:null});G.m.push(it.m);if(G.c)G.c.push(it.c);}
+  for(const G of groups.values()){const im=instanced(geo,mat,G.m,G.c,shadow);
+    if(radius)CULL.push({o:im,x:(G.i+.5)*CH_SIZE,z:(G.j+.5)*CH_SIZE,r2:radius*radius,rmin2:(rmin||0)**2});}
 }
 
 /* --- geometry helpers --- */
