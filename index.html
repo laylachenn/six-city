@@ -31,7 +31,7 @@
   <div id="hpw">HEALTH<div class="bar"><i id="hpb"></i></div><div class="bar" id="arw"><i id="arb"></i></div></div>
   <div id="credit">Map data © OpenStreetMap contributors · City of Toronto</div>
   <div id="br"><div id="veh"></div><div id="spd"><b>0</b> km/h</div><div class="bar"><i id="chb"></i></div></div>
-  <div id="msg"></div>
+  <div id="msg"></div><div id="saved"><i></i>Saved</div>
   <div id="radio"></div>
   <div id="hint"><span></span></div>
   <div id="panel" class="glass"></div>
@@ -66,7 +66,7 @@
       <button id="mJobs" disabled>Story &amp; missions</button>
       <button id="mMap" disabled>Map &amp; teleport</button>
       <button id="mCtl">Controls</button>
-      <button id="mNew" disabled>New game</button>
+      <button id="mSaves" disabled>Saves</button>
     </div>
     <div id="err"></div>
   </div>
@@ -94,6 +94,8 @@
     <div class="r">Menu<b><kbd>Esc</kbd></b></div>
     <div class="r" style="color:var(--mute)">Walk into a glowing marker to start a mission · press E at a yellow door to go inside a landmark</div>
   </div>
+  <div id="saves"><h3>Saves</h3><div id="slots"></div><input type="file" id="simp" accept=".json,application/json" hidden>
+    <p class="snote">The game saves itself as you play, into the slot marked “playing”. Export a slot to keep a copy or move it to another browser. Phone photos are shared by all slots.</p></div>
   <div id="loadt">Loading engine</div>
   <div class="foot">
     <div class="segs">
@@ -110,8 +112,8 @@
   window.__boot=(v,label)=>{p=Math.max(p,v);bar.style.width=(p*100).toFixed(1)+'%';if(label)$('loadt').textContent=label;if(!window.__bootDone)$('goL').textContent='Loading '+Math.round(p*100)+'%';};
   window.__boot(.03,'Loading engine');
   $('go').addEventListener('click',()=>{if(window.__bootDone)return;window.__wantPlay=true;$('goL').textContent='Starting as soon as it’s ready…';});
-  $('mCtl').addEventListener('click',e=>{e.stopPropagation();$('ctl').classList.toggle('show');});
-  $('start').addEventListener('click',e=>{if(!$('ctl').contains(e.target))$('ctl').classList.remove('show');});
+  $('mCtl').addEventListener('click',e=>{e.stopPropagation();$('saves').classList.remove('show');$('ctl').classList.toggle('show');});
+  $('start').addEventListener('click',e=>{if(!$('ctl').contains(e.target))$('ctl').classList.remove('show');if(!$('saves').contains(e.target)&&e.target.id!=='mSaves')$('saves').classList.remove('show');});
   let gfx='classic';try{gfx=localStorage.getItem('sixcity-gfx')||'classic';}catch(e){}const m=location.search.match(/gfx=(\w+)/);if(m)gfx=m[1];
   window.__gfxShow=g=>{$('gfxC').classList.toggle('on',g!=='real');$('gfxR').classList.toggle('on',g==='real');};window.__gfxShow(gfx);
   const pickGfx=g=>e=>{e.stopPropagation();if(g===gfx)return;gfx=g;window.__gfxShow(g);

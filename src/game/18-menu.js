@@ -9,7 +9,8 @@ import { peds, placePed, syncPeds } from './07-people.js';
 import { G, K, flash, player, startGame } from './08-input.js';
 import { RBS, dressPed, useRigs } from './09-characters.js';
 import { clearPolice } from './10-police.js';
-import { SAVE, SAVE_KEY, openBoard } from './11-missions.js';
+import * as SV from '../saves.js';
+import { SAVE, SAVE_SLOT, openBoard } from './11-missions.js';
 import { BOTTOMS, HAIRS, HAIRSTYLE, JACKETS, PANEL, SHOES, SKINS, TOPS, applyOutfit, closePanel, cycle, owned, redressPlayer } from './13-homes.js';
 import { DOORS, exitInterior } from './14-interiors.js';
 import { BM, closeMap, openMap } from './16-map.js';
@@ -25,7 +26,33 @@ function pauseMenu(){
 $('mMap').addEventListener('click',e=>{e.stopPropagation();startGame(true);openMap();});
 $('mJobs').addEventListener('click',e=>{e.stopPropagation();startGame(true);openBoard();});
 window.__gfxShow(REAL?'real':'classic');window.__saveHook=()=>__gs.saveGame();
-$('mNew').addEventListener('click',e=>{e.stopPropagation();if(!confirm('Start over? This erases your saved progress, cash, homes and missions in this browser.'))return;G.started=false;try{localStorage.removeItem(SAVE_KEY);}catch(_){}removeEventListener('pagehide',__gs.saveGame);__gs.saveGame=()=>{};location.reload();});
+// --- Saves: three slots, each one a whole game. Switching, starting over or importing into the slot you're
+// playing reloads the page (every module reads the save as it loads); the other slots change in place.
+const savesEl=$('saves'),slotsEl=$('slots'),simpEl=$('simp');let impSlot=0;
+const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function stopSaving(){G.started=false;__gs.saveGame=()=>{};} // so leaving the page doesn't write this session over what we just did
+function reloadInto(n,label){try{SV.setActive(localStorage,n);}catch(_){}$('swapT').textContent=label;$('swap').classList.add('on');setTimeout(()=>location.reload(),260);}
+function renderSaves(){let L=[];try{L=SV.list(localStorage);}catch(_){}
+  slotsEl.innerHTML=L.map(s=>{const cur=s.slot===SAVE_SLOT,b=(a,t,cls='')=>`<button data-a="${a}" data-n="${s.slot}" class="${cls}">${t}</button>`;
+    const info=s.empty?'<div class="si">Empty</div>':`<div class="si"><b>$${s.cash.toLocaleString()}</b> · ${s.missions} mission${s.missions===1?'':'s'}${s.pct?` · ${s.pct}%`:''}${s.storyDone?' · story done':''}</div>`
+      +`<div class="sm">${[escH(s.place),SV.ago(s.ts)].filter(Boolean).join(' · ')||'&nbsp;'}</div>`;
+    const acts=cur?[!s.empty&&b('exp','Export'),b('imp','Import'),b('new',s.empty?'Start over':'Erase & start over','warn')]
+      :s.empty?[b('go','New game here','main'),b('imp','Import')]:[b('go','Play this slot','main'),b('exp','Export'),b('imp','Import'),b('del','Erase','warn')];
+    return `<div class="slot${cur?' cur':''}"><div class="sh">Slot ${s.slot}${cur?'<em>playing</em>':''}</div>${info}<div class="sa">${acts.filter(Boolean).join('')}</div></div>`;}).join('');}
+$('mSaves').addEventListener('click',e=>{e.stopPropagation();$('ctl').classList.remove('show');if(!savesEl.classList.contains('show'))__gs.saveGame(true);renderSaves();savesEl.classList.toggle('show');});
+slotsEl.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;e.stopPropagation();const n=+b.dataset.n,a=b.dataset.a,cur=n===SAVE_SLOT;
+  if(a==='go'){__gs.saveGame(true);stopSaving();reloadInto(n,'Loading slot '+n);}
+  else if(a==='new'){if(!confirm(`Start over in slot ${n}? This erases its progress, cash, homes and missions.`))return;stopSaving();try{SV.erase(localStorage,n);}catch(_){}reloadInto(n,'Starting a new game');}
+  else if(a==='del'){if(!confirm(`Erase slot ${n}? This can't be undone. Export it first if you want a copy.`))return;try{SV.erase(localStorage,n);}catch(_){}renderSaves();}
+  else if(a==='exp'){if(cur)__gs.saveGame(true);try{const txt=SV.exportText(SV.read(localStorage,n)),u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),l=document.createElement('a');
+      l.href=u;l.download=SV.fileName(n);document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(err){alert(err.message);}}
+  else if(a==='imp'){impSlot=n;simpEl.value='';simpEl.click();}});
+simpEl.addEventListener('change',async()=>{const f=simpEl.files&&simpEl.files[0],n=impSlot;if(!f||!n)return;
+  let sv;try{sv=SV.importText(await f.text());}catch(err){alert(err.message);return;}
+  if(SV.read(localStorage,n)&&!confirm(`Replace what's in slot ${n} with this save?`))return;
+  try{SV.write(localStorage,n,sv);}catch(err){alert('Could not import: '+(err.name==='QuotaExceededError'?'browser storage is full':err.message));return;}
+  if(n===SAVE_SLOT){stopSaving();reloadInto(n,'Loading imported save');}else renderSaves();});
+savesEl.addEventListener('click',e=>e.stopPropagation());
 
 $('mChar').addEventListener('click',e=>{e.stopPropagation();openChar();});
 

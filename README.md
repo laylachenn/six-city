@@ -14,6 +14,8 @@ npx serve .
 
 then open the page and press play.
 
+the game saves itself as you play. **saves** on the menu has three slots, and you can export a slot to a .json file to keep a backup or move it to another browser.
+
 casino rules are unit-tested:
 
 ```
@@ -22,7 +24,7 @@ npm test
 
 ## code
 
-no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`) are unit-tested. styles are in `src/style.css`.
+no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`) are unit-tested. styles are in `src/style.css`.
 
 ## controls
 

@@ -7,7 +7,7 @@ import { MISSIONS, SAVE } from './11-missions.js';
 import { BIZ, HOUSES } from './13-homes.js';
 import { ARM, WEAPONS } from './25-weapons.js';
 import * as CP from '../completion.js';
-later({compHTML:()=>compHTML,stepComp:()=>stepComp,compPct:()=>CP.percent(snap())});
+later({compHTML:()=>compHTML,stepComp:()=>stepComp,compPct:()=>()=>CP.percent(snap())});
 
 /* ============================== Six City 100% ==============================
    Everything there is to do, as a checklist on the phone (the 🏆 app) with a completion percentage. The goals and

@@ -1,5 +1,6 @@
 // Six City — missions. One of the game's modules; they load in numbered order (src/game/index.js).
 import './10-police.js';
+import * as SV from '../saves.js';
 import { __gs, __late, later } from './shared.js';
 import { $, EDGES, NODES, TEST, canvas, cos, floor, hypot, max, min, sin } from './01-core.js';
 import { curbSpot, streamTick } from './05-landmarks.js';
@@ -10,9 +11,10 @@ later({MS:()=>MS,SAVE:()=>SAVE,closeBoard:()=>closeBoard,failMission:()=>failMis
 __gs.saveGame=saveGame$fn;
 
 /* ============================== missions & heists ============================== */
-const SAVE_KEY='sixcity-save-v1';
+// three save slots (src/saves.js); switching slot reloads the page, so the slot is fixed for this session
+const SAVE_SLOT=(()=>{try{return SV.activeSlot(localStorage);}catch(e){return 1;}})(),SAVE_KEY=SV.slotKey(SAVE_SLOT);
 let SAVE={done:[],cash:0};
-try{const sv=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(sv&&Array.isArray(sv.done))SAVE=sv;}catch(e){}
+try{const sv=SV.read(localStorage,SAVE_SLOT);if(sv)SAVE=sv;}catch(e){}
 if(!TEST)G.cash=SAVE.cash||0;
 function saveGame$fn(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({done:SAVE.done,cash:G.cash}));}catch(e){}}
 const ptW=(x,z)=>{const s=curbSpot(x,z,'walk');return[s.x,s.z];};
@@ -221,7 +223,7 @@ function passMission(){const d=MS.def,tot=d.pay+(MS.take||0);__late.feedEvt('mis
 function failMission(why){const d=MS&&MS.def,ev=d&&d.event;flash(d&&d.failFlash||(ev?'MISSED IT':'MISSION FAILED'),2.6);if(!(d&&d.race&&G.noteT>0&&/^You finished/.test(why))){G.note=why+(ev||d&&d.noRetry?'':' — go back to the marker to try again');G.noteT=6;}cleanupMission();}
 function stepMission(dt){
   G.missionCd=(G.missionCd||0)-dt;G.missionHint='';
-  G.saveT=(G.saveT||0)+dt;if(G.saveT>8){G.saveT=0;__gs.saveGame();}
+  G.saveT=(G.saveT||0)+dt;if(G.saveT>8){G.saveT=0;__gs.saveGame(true);}
   for(const k in GIVERS){const g=GIVERS[k];g.beacon.visible=!MS&&!!nextFor(k);}
   if(!MS){
     if(G.noteT>0){G.noteT-=dt;const t='📣 '+G.note;if($('job').textContent!==t)$('job').textContent=t;}
@@ -247,4 +249,4 @@ if(TEST)window.__fail=()=>{if(MS)failMission('test');};
 if(TEST)window.__ms=()=>MS;
 if(TEST)window.__mission=id=>{const m=MISSIONS.find(q=>q.id===id);startMission(m);return m.title;};
 
-export { GIVERS, MISSIONS, MS, PLACES, SAVE, SAVE_KEY, ST, blistEl, closeBoard, done, drawTracker, mById, nextFor, nextStep, openBoard, ptW, readyM, reqList, spawnFlee, startMission, stepMission };
+export { GIVERS, MISSIONS, MS, PLACES, SAVE, SAVE_KEY, SAVE_SLOT, ST, blistEl, closeBoard, done, drawTracker, mById, nextFor, nextStep, openBoard, ptW, readyM, reqList, spawnFlee, startMission, stepMission };

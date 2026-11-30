@@ -140,7 +140,7 @@ if(TEST)window.__mv=(x,z)=>{player.x=x;player.z=z;__gs.FX=x;__gs.FZ=z;camT.set(x
 if(TEST)window.__tp=(x,z,yaw,pitch,dist,th)=>{if(th!==undefined)player.th=th;if(G.car){G.car.x=x;G.car.z=z;}player.x=x;player.z=z;__gs.FX=x;__gs.FZ=z;__gs.camYaw=yaw;__gs.camPitch=pitch;__gs.zoomOv=__gs.camDist=dist;G.noOcc=dist>40;camT.set(x,1.6,z);streamTick(x,z,true);for(const p of peds)if(p!==player)placePed(p,8,120);__gs.lastMouse=performance.now()+1e9;return placeName(x,z)+' / '+hood(x,z);};
 if(!TEST){await stage(.96,'Warming up');try{await renderer.compileAsync(scene,camera);}catch(e){}
   G.menuCam=!G.started;G.ready=true;window.__bootDone=true;window.__boot(1,'');$('start').classList.add('ready');
-  for(const id of['mChar','mJobs','mMap','mNew'])$(id).disabled=false;$('go').classList.remove('wait');$('goL').textContent=SAVE.state?'Continue':'Play';
+  for(const id of['mChar','mJobs','mMap','mSaves'])$(id).disabled=false;$('go').classList.remove('wait');$('goL').textContent=SAVE.state?'Continue':'Play';
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('start').classList.add('live')));
   if(window.__wantPlay)startGame();}
 requestAnimationFrame(frame);
