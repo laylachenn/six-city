@@ -51,9 +51,16 @@ const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWr
 const domeGeo=new THREE.SphereGeometry(1,32,16);
 const dome=new THREE.Mesh(domeGeo,skyMat);dome.scale.setScalar(900);dome.frustumCulled=false;scene.add(dome);
 const envScene=new THREE.Scene();{const d2=new THREE.Mesh(domeGeo,skyMat);d2.scale.setScalar(900);envScene.add(d2);}
+// fromScene also draws a background box with a material it makes and throws away each time; with nothing else using that shader
+// program it was freed and compiled again on every refresh. This zero-size stand-in (same kind of material, never covers a pixel)
+// keeps the program alive.
+{const keep=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false}));keep.scale.setScalar(0);keep.position.set(0,0,-10);envScene.add(keep);}
+// the sky is re-rendered into the reflection map every few seconds. Always into the same render target: a new environment texture
+// makes three.js redo the program lookup for every material on the next frame (a stutter every 3 s). fromScene has no option for
+// that in three r160 (pinned in index.html), so its target allocation hands back ours after the first time.
 const pmrem=new THREE.PMREMGenerator(renderer);
-let envRT=null;
-function updateEnv(){const rt=pmrem.fromScene(envScene,0,0.1,3000);scene.environment=rt.texture;if(envRT)envRT.dispose();envRT=rt;}
+let envRT=null;{const alloc=pmrem._allocateTargets.bind(pmrem);pmrem._allocateTargets=()=>envRT||(envRT=alloc());}
+function updateEnv(){pmrem.fromScene(envScene,0,0.1,3000);scene.environment=envRT.texture;}
 
 const sun=new THREE.DirectionalLight(0xffffff,3);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);

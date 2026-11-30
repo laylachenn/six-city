@@ -2,6 +2,7 @@
 //   npm run perf              compare with the baseline (exit 1 on a regression), about a minute
 //   npm run perf -- --full    also the leak check (two more laps of the tour) and real frame times
 //   npm run perf -- --update  record a new baseline
+//   npm run perf -- --tris    where each spot's triangles go (by pass, then by material)
 //   npm run perf -- --headed  watch it run · --only=load,yonge-dundas,casino  run some of it · --stages  load time per stage vs the baseline
 // Load time is the real game (no ?test) from opening the page to the Play button being ready and the menu's first frame on screen
 // (that frame compiles whatever shaders the warm-up missed, so it can freeze the menu), with the browser cache off,
@@ -114,6 +115,7 @@ async function measure(page, spot) {
     return c;
   }, FULL);
   r.where = where;
+  if (flag('tris')) r.triBreak = await page.evaluate(() => window.__perf.tris());
   return r;
 }
 
@@ -174,6 +176,14 @@ async function main() {
         const r = await measure(page, s);
         out.spots[s[0]] = r;
         console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
+        if (r.triBreak) {
+          const T = r.triBreak, k = v => (v / 1000).toFixed(0) + 'k', pc = v => Math.round(v / T.all * 100) + '%';
+          console.log(`      frame ${k(T.all)} = shadow map ${k(T.shadow)} (${pc(T.shadow)}) + ambient occlusion ${k(T.ao)} (${pc(T.ao)}) + the rest ${k(T.all - T.shadow - T.ao)}; main view on screen ${k(T.main)}`);
+          console.log('      by kind: ' + Object.entries(T.cats).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c, v]) => `${c} ${k(v)}`).join(' · '));
+          for (const [t, e] of Object.entries(T.tiles).sort((a, b) => b[1].tris - a[1].tris)) console.log(`      buildings ${t.padEnd(26)} ${k(e.tris).padStart(6)}  (plain walls ${k(e.plain)}, casting shadows ${k(e.shadow)})`);
+          for (const e of T.top) console.log(`      ${k(e.tris).padStart(6)} ${String(Math.round(e.tris / T.main * 100)).padStart(3)}%  ${e.obj.padEnd(9)} ${e.mat.padEnd(12)} ${String(e.objs).padStart(5)} objs ${String(e.inst).padStart(6)} inst × ${String(e.per).padStart(5)} tris  ~${String(e.d).padStart(4)} m  L${e.layer}  ${e.shadow ? 'shadow' : '      '} ${e.col} ${e.map}  at ${e.at} r${e.r}`);
+        }
+        delete r.triBreak;
         if (!first && !s[7]) first = { s, r };
         if (s[7] === 'casino') await page.evaluate(() => window.__exit());
         if (s[7] === 'night') await page.evaluate(() => { window.__G.time = 13; });
