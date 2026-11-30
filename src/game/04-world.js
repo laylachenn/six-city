@@ -119,7 +119,7 @@ function nodesNear(x,z,r){const out=[];for(let i=floor((x-r)/NK);i<=floor((x+r)/
    it is a bridge / canopy or a street runs under it. Archways, skyways and real overhangs stay up; addVol gives them an underside. --- */
 {const V=MAP.vols,GS=50,G=new Map(),gk=(i,j)=>i+','+j;
  const bbox=p=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of p){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}return[x0,x1,z0,z1];};
- V.forEach(v=>{const [x0,x1,z0,z1]=bbox(v.p);v._f=flat(v.p);for(let i=floor(x0/GS);i<=floor(x1/GS);i++)for(let j=floor(z0/GS);j<=floor(z1/GS);j++){const k=gk(i,j);let L=G.get(k);if(!L)G.set(k,L=[]);L.push(v);}});
+ V.forEach(v=>{const [x0,x1,z0,z1]=v._bb=bbox(v.p);v._f=flat(v.p);for(let i=floor(x0/GS);i<=floor(x1/GS);i++)for(let j=floor(z0/GS);j<=floor(z1/GS);j++){const k=gk(i,j);let L=G.get(k);if(!L)G.set(k,L=[]);L.push(v);}});
  // a street runs under it when the street's centre line passes through the footprint (same test the map builder uses for archways)
  const RG=new Map(),RK=40;for(const e of EDGES)for(let k=1;k<e.p.length;k++){const a=e.p[k-1],b=e.p[k],L=hypot(b[0]-a[0],b[1]-a[1]);
    for(let d=0;d<=L;d+=2.5){const x=a[0]+(b[0]-a[0])*d/(L||1),z=a[1]+(b[1]-a[1])*d/(L||1),kk=gk(floor(x/RK),floor(z/RK));let Q=RG.get(kk);if(!Q)RG.set(kk,Q=[]);Q.push(x,z);}}
@@ -154,13 +154,14 @@ function nodesNear(x,z,r){const out=[];for(let i=floor((x-r)/NK);i<=floor((x+r)/
  const seen=new Set(),over=new Map();V.forEach((v,i)=>{v._i=i;v._a=abs(sgn(v.p));});
  const lower=(A,B)=>A.h<B.h||(A.h===B.h&&(A._a<B._a||(A._a===B._a&&A._i<B._i)));
  for(const L of G.values())for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const A=L[i],B=L[j];if(A.skip||B.skip)continue;
+   const a=A._bb,b=B._bb;if(a[0]>b[1]+.1||b[0]>a[1]+.1||a[2]>b[3]+.1||b[2]>a[3]+.1)continue; // footprints nowhere near touching can't share a wall
    const k=A._i<B._i?A._i*1e6+B._i:B._i*1e6+A._i;if(seen.has(k))continue;seen.add(k);
    if(min(A.h,B.h)-max(A.b,B.b)<.5||!shared(A,B))continue;
    const [lo,hi]=lower(A,B)?[A,B]:[B,A];let q=over.get(lo);if(!q)over.set(lo,q=[]);q.push(hi);}
  // a part under a part that was itself pulled in goes 10 cm further, so podium-under-tower-under-... never lines up again
  const lvl=new Map();for(const v of[...over.keys()].sort((a,b)=>lower(a,b)?1:-1)){let m=0;for(const u of over.get(v))m=max(m,lvl.get(u)||0);lvl.set(v,m+1);}
  const pull=[...lvl.keys()];for(const v of pull)v.p=inset(v.p,.1*lvl.get(v));
- for(const v of V){delete v._f;delete v._w;delete v._i;delete v._a;}
+ for(const v of V){delete v._f;delete v._w;delete v._i;delete v._a;delete v._bb;}
  if(TEST)console.log('floating building parts grounded:',grounded,'· coplanar walls pulled in:',pull.length);}
 
 /* --- collision: building footprints + round props, in a spatial hash --- */

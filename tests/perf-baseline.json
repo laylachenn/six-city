@@ -1,23 +1,24 @@
 {
- "when": "2026-11-30T07:51:31.878Z",
+ "when": "2026-11-30T08:07:21.045Z",
  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
  "load": {
-  "ms": 4989,
+  "ms": 5029,
   "stages": {
-   "page": 36,
-   "Loading engine": 148,
-   "Fetching the map": 258,
+   "page": 37,
+   "Loading engine": 184,
+   "Fetching the map": 259,
    "Painting textures": 1,
-   "Laying out streets": 553,
-   "Mapping sidewalks": 1258,
-   "Raising landmarks": 288,
-   "Planting parks": 1035,
-   "Parking cars": 76,
-   "Filling the sidewalks": 11,
+   "Laying out streets": 327,
+   "Mapping sidewalks": 1214,
+   "Raising landmarks": 274,
+   "Planting parks": 1076,
+   "Parking cars": 108,
+   "Filling the sidewalks": 9,
    "Almost there": 19,
-   "Furnishing interiors": 486,
-   "Finishing up": 415,
-   "Warming up": 405
+   "Furnishing interiors": 236,
+   "Finishing up": 424,
+   "Warming up": 401,
+   "first frame": 461
   }
  },
  "spots": {

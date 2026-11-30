@@ -3,7 +3,7 @@ import './19-harbour.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { __gs, __late, later } from './shared.js';
-import { C3, MAP, PI, TEST, abs, atan2, camera, clamp, cos, groundH, hypot, max, min, rpick, scene, sign, sin, wrap } from './01-core.js';
+import { C3, MAP, PI, TEST, abs, atan2, camera, clamp, cos, floor, groundH, hypot, max, min, rpick, scene, sign, sin, wrap } from './01-core.js';
 import { GB, ONE, _e, _m, _q, _s, _v, nearestEdge, pushOut, solidAt, walkable } from './04-world.js';
 import { curbSpot } from './05-landmarks.js';
 import { SLOTS, carStatic, cars, drive } from './06-cars.js';
@@ -64,7 +64,8 @@ const DOCKS=(MAP.bikeDocks||[]).map(d=>{let x=d.x,z=d.z;if(!walkable(x,z)||solid
     _m.makeRotationY(d.th);_m.setPosition(d.kx,.87,d.kz);kio.setMatrixAt(i,_m);_m.makeRotationY(d.th);_m.scale(_v.set(1,1,len));_m.setPosition(d.x,.16,d.z);rack.setMatrixAt(i,_m);});
   for(const m of[kio,rack]){m.count=DOCKS.length;m.receiveShadow=true;scene.add(m);}}
 // many real docks sit in the parking lane: keep parked cars out of them
-for(const d of DOCKS){const fx=sin(d.th),fz=cos(d.th);for(const s of SLOTS){const dx=s.x-d.x,dz=s.z-d.z;if(abs(dx)>12||abs(dz)>12)continue;const a=dx*fx+dz*fz,b=-dx*fz+dz*fx;if(abs(a)<d.len/2+3.5&&abs(b)<3)s.blocked=true;}}
+{const SG=new Map(),gk=(i,j)=>i*100003+j;for(const s of SLOTS){const k=gk(floor(s.x/12),floor(s.z/12));let L=SG.get(k);if(!L)SG.set(k,L=[]);L.push(s);} // slots in 12 m cells: only check the ones near each dock
+for(const d of DOCKS){const fx=sin(d.th),fz=cos(d.th),ci=floor(d.x/12),cj=floor(d.z/12);for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++)for(const s of SG.get(gk(i,j))||[]){const dx=s.x-d.x,dz=s.z-d.z;if(abs(dx)>12||abs(dz)>12)continue;const a=dx*fx+dz*fz,b=-dx*fz+dz*fx;if(abs(a)<d.len/2+3.5&&abs(b)<3)s.blocked=true;}}}
 function hashCode(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;}
 
 const BIKES=[];

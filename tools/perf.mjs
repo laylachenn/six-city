@@ -2,8 +2,9 @@
 //   npm run perf              compare with the baseline (exit 1 on a regression), about a minute
 //   npm run perf -- --full    also the leak check (two more laps of the tour) and real frame times
 //   npm run perf -- --update  record a new baseline
-//   npm run perf -- --headed  watch it run · --only=load,yonge-dundas,casino  run some of it
-// Load time is the real game (no ?test) from opening the page to the Play button being ready, with the browser cache off,
+//   npm run perf -- --headed  watch it run · --only=load,yonge-dundas,casino  run some of it · --stages  load time per stage vs the baseline
+// Load time is the real game (no ?test) from opening the page to the Play button being ready and the menu's first frame on screen
+// (that frame compiles whatever shaders the warm-up missed, so it can freeze the menu), with the browser cache off,
 // the faster of two loads; it fails past 25%, and the slowest loading stages are listed.
 // Draw calls, triangles, geometries, textures and shader programs come out the same every run (Math.random is seeded,
 // time, season and weather are fixed), so they fail the check past 15%. Update time is CPU and fails past 30%.
@@ -117,8 +118,10 @@ async function measure(page, spot) {
 }
 
 // window.__boot(progress, label) is the loading bar (index.html): log when each label shows, and when the menu is ready
+// window.__bootDone, then two animation frames later the game's first frame has been drawn
 const BOOT_MARKS = `{const M=window.__loadMarks=[];let f;Object.defineProperty(window,'__boot',{configurable:true,set(v){f=v;},get(){return(p,l)=>{if(l)M.push([l,performance.now()]);return f&&f(p,l);};}});
-  let done;Object.defineProperty(window,'__bootDone',{configurable:true,set(v){done=v;if(v)M.push(['ready',performance.now()]);},get(){return done;}});}`;
+  let done;Object.defineProperty(window,'__bootDone',{configurable:true,set(v){done=v;if(!v)return;M.push(['first frame',performance.now()]);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{M.push(['shown',performance.now()]);window.__shown=true;}));},get(){return done;}});}`;
 
 async function loadTime(browser, port) {
   let best = null;
@@ -128,7 +131,7 @@ async function loadTime(browser, port) {
     await page.setCacheEnabled(false);
     await page.evaluateOnNewDocument(BOOT_MARKS);
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 120000 });
-    await page.waitForFunction('window.__bootDone', { timeout: 120000, polling: 50 });
+    await page.waitForFunction('window.__shown', { timeout: 120000, polling: 50 });
     const marks = await page.evaluate(() => window.__loadMarks);
     await page.close();
     const ms = Math.round(marks.at(-1)[1]), stages = {};
@@ -158,7 +161,7 @@ async function main() {
       process.stdout.write(`  ${'load'.padEnd(16)}`);
       out.load = await loadTime(browser, port);
       const top = Object.entries(out.load.stages).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([l, ms]) => `${l} ${(ms / 1000).toFixed(1)}s`).join(' · ');
-      console.log(`${(out.load.ms / 1000).toFixed(1)}s to the Play button   (slowest: ${top})`);
+      console.log(`${(out.load.ms / 1000).toFixed(1)}s to a live menu   (slowest: ${top})`);
     }
     const groups = [...new Set(spots.map(s => s[1]))];
     for (const q of groups) {
@@ -203,17 +206,19 @@ async function main() {
   if (flag('update')) {
     const prev = fs.existsSync(BASE) && only ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : { spots: {} };
     for (const k in out.spots) { const { where, frameP50, frameP95, ...rest } = out.spots[k]; prev.spots[k] = rest; }
-    fs.writeFileSync(BASE, JSON.stringify({ when: out.when, gpu: out.gpu, load: out.load || prev.load, spots: prev.spots }, null, 1) + '\n');
+    fs.writeFileSync(BASE, JSON.stringify({ when: out.when, gpu: out.gpu || prev.gpu, load: out.load || prev.load, spots: prev.spots }, null, 1) + '\n');
     console.log(`\nbaseline written to ${path.relative(ROOT, BASE)}`);
   } else if (fs.existsSync(BASE)) {
     const base = JSON.parse(fs.readFileSync(BASE, 'utf8'));
-    if (base.gpu !== out.gpu) console.log(`  note: baseline was recorded on ${base.gpu}; update and load times may not compare`);
+    if (out.gpu && base.gpu !== out.gpu) console.log(`  note: baseline was recorded on ${base.gpu}; update and load times may not compare`);
     if (out.load && base.load) {
       const d = out.load.ms - base.load.ms, s = v => (v / 1000).toFixed(1) + 's';
       if (d > Math.max(base.load.ms * LOAD_TOL, LOAD_FLOOR)) {
         const worse = Object.entries(out.load.stages).map(([l, ms]) => [l, ms - (base.load.stages[l] || 0)]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([l, ms]) => `${l} +${s(ms)}`).join(', ');
         fails.push(`load time ${s(base.load.ms)} → ${s(out.load.ms)} (+${Math.round(d / base.load.ms * 100)}%; most of it in ${worse})`);
-      } else if (-d > Math.max(base.load.ms * LOAD_TOL, LOAD_FLOOR)) console.log(`  load time improved ${s(base.load.ms)} → ${s(out.load.ms)}: run with --update to lock it in`);
+      }
+      if (flag('stages')) for (const [l, ms] of Object.entries(out.load.stages)) console.log(`    ${l.padEnd(22)} ${String(base.load.stages[l] ?? '-').padStart(5)} → ${String(ms).padStart(5)} ms`);
+      if (d > Math.max(base.load.ms * LOAD_TOL, LOAD_FLOOR)) {} else if (-d > Math.max(base.load.ms * LOAD_TOL, LOAD_FLOOR)) console.log(`  load time improved ${s(base.load.ms)} → ${s(out.load.ms)}: run with --update to lock it in`);
     }
     for (const [name, r] of Object.entries(out.spots)) {
       const b = base.spots[name];

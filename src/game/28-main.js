@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, hsh, landMat, pickStyle, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
-import { PROPS, SIGCOL, STRM, WIND, aoPass, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
+import { PROPS, SIGCOL, STRM, WIND, aoPass, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
@@ -146,7 +146,7 @@ if(TEST){window.__enter=id=>{if(__gs.IN)exitInterior(true);G.busy=false;enterInt
 if(TEST)window.__style=(x,z,rad=45)=>MAP.vols.filter(v=>{const c=polyCen(v.p);return hypot(c[0]-x,c[1]-z)<rad;}).map(v=>{const ar=abs(polyArea(v.p)),[cx,cz]=polyCen(v.p),arch=archOf(v,v.p,ar,cx,cz);return{c:[cx|0,cz|0],k:v.k,h:v.h,b:v.b,m:v.m,col:v.col,lv:v.lv,arch,st:pickStyle(v,ar,hsh(cx,cz),arch).slice(0,3).map(q=>q&&q.isColor?'tint':q)};});
 if(TEST)window.__mv=(x,z)=>{player.x=x;player.z=z;__gs.FX=x;__gs.FZ=z;camT.set(x,1.6,z);__gs.lastMouse=performance.now()+1e9;};
 if(TEST)window.__tp=(x,z,yaw,pitch,dist,th)=>{if(th!==undefined)player.th=th;if(G.car){G.car.x=x;G.car.z=z;}player.x=x;player.z=z;__gs.FX=x;__gs.FZ=z;__gs.camYaw=yaw;__gs.camPitch=pitch;__gs.zoomOv=__gs.camDist=dist;G.noOcc=dist>40;camT.set(x,1.6,z);streamTick(x,z,true);for(const p of peds)if(p!==player)placePed(p,8,120);__gs.lastMouse=performance.now()+1e9;return placeName(x,z)+' / '+hood(x,z);};
-if(!TEST){await stage(.96,'Warming up');try{await renderer.compileAsync(scene,camera);}catch(e){}
+if(!TEST){await stage(.96,'Warming up');try{await warmShaders();}catch(e){console.warn('shader warm-up failed',e);}
   G.menuCam=!G.started;G.ready=true;window.__bootDone=true;window.__boot(1,'');$('start').classList.add('ready');
   for(const id of['mChar','mJobs','mMap','mSaves'])$(id).disabled=false;$('go').classList.remove('wait');$('goL').textContent=SAVE.state?'Continue':'Play';
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('start').classList.add('live')));

@@ -9,9 +9,10 @@ function speckle(g,S,n,lo,hi,a){for(let k=0;k<n;k++){const v=lo+R()*(hi-lo)|0;g.
 
 function normalFromHeight(c,str,rep){
   const S=c.width,H=c.height,src=c.getContext('2d').getImageData(0,0,S,H).data,oc=cv(S,H),g=oc.getContext('2d'),im=g.createImageData(S,H),d=im.data;
-  const h=(x,y)=>src[(((y+H)%H)*S+((x+S)%S))*4];
-  for(let y=0;y<H;y++)for(let x=0;x<S;x++){const dx=(h(x+1,y)-h(x-1,y))/255*str,dy=(h(x,y+1)-h(x,y-1))/255*str,l=sqrt(dx*dx+dy*dy+1),i=(y*S+x)*4;
-    d[i]=(-dx/l*.5+.5)*255;d[i+1]=(dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=255;}
+  // neighbours wrap around (the textures tile); the red channel is the height
+  for(let y=0;y<H;y++){const r0=y*S,up=((y+H-1)%H)*S,dn=((y+1)%H)*S;
+    for(let x=0;x<S;x++){const xl=x?x-1:S-1,xr=x+1<S?x+1:0,dx=(src[(r0+xr)*4]-src[(r0+xl)*4])/255*str,dy=(src[(dn+x)*4]-src[(up+x)*4])/255*str,l=sqrt(dx*dx+dy*dy+1),i=(r0+x)*4;
+      d[i]=(-dx/l*.5+.5)*255;d[i+1]=(dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=255;}}
   g.putImageData(im,0,0);return tex(oc,false,rep);
 }
 function paverTexture(){const S=256,c=cv(S),g=c.getContext('2d');g.fillStyle='#a3a29d';g.fillRect(0,0,S,S);speckle(g,S,9000,120,190,.25);

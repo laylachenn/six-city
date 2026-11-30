@@ -688,6 +688,10 @@ const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0}},
     col=mix(vec3(l),col,1.1);col=(col-.5)*1.05+.5;col+=vec3(-.012,.003,.02)*(1.-l)+vec3(.018,.006,-.014)*l;vec2 d=vUv-.5;col*=1.-.32*dot(d,d)*1.8;gl_FragColor=vec4(clamp(col,0.,1.),c.a);}`});composer.addPass(grade);
 addEventListener('resize',()=>composer.setSize(innerWidth,innerHeight));
 function setPR(v){renderer.setPixelRatio(v);composer.setPixelRatio(v);}
+// compile every material ahead of the first frame, off the main thread where the browser can. Materials are compiled for whatever
+// render target is bound: the game draws into the post-processing buffer (linear colour, tone mapped at the end), not straight to
+// the screen, so bind that buffer or every program gets compiled a second time, synchronously, on the first frame
+function warmShaders(){renderer.setRenderTarget(__gs.qual>0?composer.readBuffer:null);try{return renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(null);}}
 function renderFrame(){if(__gs.qual>0){stepShafts();grade.uniforms.uT.value=(grade.uniforms.uT.value+.137)%10;bloom.threshold=lerp(1.5,.8,night);bloom.strength=lerp(.22,.7,night);composer.render();}else renderer.render(scene,camera);}
 function updateWorldLights(dt){
   facMats.forEach((m,k)=>m.emissiveIntensity=night*(k===6?.7:1.4));for(const k in facVar)facVar[k].emissiveIntensity=night*1.4;for(const k in lmMats)lmMats[k].emissiveIntensity=night*(k==STY.RTH?.9:k==STY.GALL?1.1:1.4);LMM.glass.emissiveIntensity=night*.8;for(const m of __late.MARQ)m.emissiveIntensity=.35+night*1.1;for(const m of SIGNMATS)m.emissiveIntensity=.08+night*1.1;if(clockMat)clockMat.emissiveIntensity=.05+night*.9;
@@ -701,4 +705,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
