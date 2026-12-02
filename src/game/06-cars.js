@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { __gs, __late } from './shared.js';
 import { EDGES, MAP, NODES, PI, R, abs, atan2, ceil, clamp, cos, exp, floor, groundH, hypot, lerp, max, min, mkRng, pick, rnd, rpick, scene, sign, sin, sqrt, stage, wrap } from './01-core.js';
 import { radialTexture } from './03-textures.js';
-import { PO, _lp, _lq, edgePt, nodesNear, pushOut, walkable } from './04-world.js';
+import { PO, _lp, _lq, edgePt, nodesNear, pushOut, shadowOnly, walkable } from './04-world.js';
 import { START, lightState } from './05-landmarks.js';
 import { WX } from './02-sky.js';
 import { carFeel } from '../winter.js';
@@ -21,18 +21,18 @@ const CT=[
 for(const T of CT){const n=max(3,ceil(T.L/T.W)),a=T.L/2-T.W*.5;T.offs=Array.from({length:n},(_,k)=>-a+2*a*k/(n-1));}
 const MAXC=150;
 const carLit={value:new THREE.Vector2(.6,.5)};
-function carBodyGeo(T){
+function carBodyGeo(T,lo){ // lo: the coarse shadow stand-in (~250 triangles instead of ~3,400)
   const h=T.L/2,rf=T.cf-T.ws,rb=T.cr+T.rs;
   const TP=T.TP?T.TP(h):[[-h,T.deck-.3],[-h+.06,T.deck-.1],[-h+.24,T.deck],[T.cr,max(T.belt,T.deck)],[rb,T.roofH],[(rb+rf)/2,T.roofH+.02],[rf,T.roofH],[T.cf,T.belt],[h-.45,T.hood],[h-.12,T.hood-.07],[h,T.hood-.26]];
   const lin=z=>{for(let k=1;k<TP.length;k++)if(z<=TP[k][0]){const a=TP[k-1],b=TP[k];return lerp(a[1],b[1],(z-a[0])/max(1e-6,b[0]-a[0]));}return TP[TP.length-1][1];};
-  let zs=[];for(let z=-h;z<h-.01;z+=T.tram?.1:.06)zs.push(z);zs.push(h,T.cr,rb,rf,T.cf);zs.sort((a,b)=>a-b);zs=zs.filter((z,k)=>k===0||z-zs[k-1]>.025);
-  let top=zs.map(lin);for(let pass=0;pass<(T.tram?2:4);pass++)top=top.map((v,k)=>k===0||k===top.length-1?v:(top[k-1]+2*v+top[k+1])/4);
-  const pos=[],ring=[],idx=[],NR=21;
+  let zs=[];for(let z=-h;z<h-.01;z+=lo?T.L/(T.tram?14:9):T.tram?.1:.06)zs.push(z);zs.push(h,T.cr,rb,rf,T.cf);zs.sort((a,b)=>a-b);zs=zs.filter((z,k)=>k===0||z-zs[k-1]>(lo?.2:.025));
+  let top=zs.map(lin);for(let pass=0;pass<(lo?0:T.tram?2:4);pass++)top=top.map((v,k)=>k===0||k===top.length-1?v:(top[k-1]+2*v+top[k+1])/4);
+  const PK=lo?[0,1,3,5,7,8,10]:[0,1,2,3,4,5,6,7,8,9,10],M=PK.length-1,pos=[],ring=[],idx=[],NR=2*M+1;
   zs.forEach((z,si)=>{
     const e=min(z+h,h-z),t=clamp(1-e/.55,0,1),t2=clamp(1-e/.35,0,1),hw=T.W/2*(1-.2*t*t),yb=T.yb+.14*t2*t2,tp=top[si];
     const c=clamp((tp-T.belt)/(T.roofH-T.belt),0,1),sh=min(T.belt,tp-.07),hr=hw*.76,cr=.01+.025*c,x8=lerp(hw-.16,hr-.07,c);
     const pts=[[0,yb],[hw*.72,yb],[hw*.95,yb+.07],[hw,yb+.2],[hw,lerp(yb+.2,sh,.6)],[hw-.015,sh-.02],[hw-.05,sh+.012],[lerp(hw-.09,hr,c),sh+(tp-sh)*.82],[x8,tp-.008],[x8*.5,tp+cr*.8],[0,tp+cr]];
-    for(let i=0;i<NR;i++){const k=i<=10?i:20-i,q=pts[k];pos.push((i<=10?1:-1)*q[0],q[1],z);ring.push(k);}
+    for(let i=0;i<NR;i++){const k=PK[i<=M?i:2*M-i],q=pts[k];pos.push((i<=M?1:-1)*q[0],q[1],z);ring.push(k);}
   });
   for(let si=0;si<zs.length-1;si++)for(let i=0;i<NR-1;i++){const a=si*NR+i,b=a+1,c=a+NR,d=c+1;idx.push(a,b,c,b,d,c);}
   const n=zs.length,c0=pos.length/3;pos.push(0,(T.yb+top[0])/2+.07,-h);ring.push(3);pos.push(0,(T.yb+top[n-1])/2+.07,h);ring.push(3);
@@ -91,13 +91,16 @@ function carMat(T){
      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.92,.96,1.)*gHd*uLit.x*1.4+vec3(1.,.05,.04)*gTl*uLit.y*1.3;');};
   m.customProgramCacheKey=()=>'carbody';return m;
 }
+// shadow stand-ins (shadowOnly, 04-world.js): a coarse copy drawn only into the sun's shadow map; the detailed bodies and wheels don't cast
+const ghostMat=shadowOnly(new THREE.MeshBasicMaterial());
+const mkGhost=(g,n)=>{const im=new THREE.InstancedMesh(g,ghostMat,n);im.count=0;im.frustumCulled=false;im.castShadow=true;scene.add(im);return im;};
 const mkIM=(g,m,sh)=>{const im=new THREE.InstancedMesh(g,m,MAXC);im.count=0;im.frustumCulled=false;im.castShadow=!!sh;im.receiveShadow=true;scene.add(im);return im;};
 const mirMat=new THREE.MeshPhysicalMaterial({metalness:.5,roughness:.3,clearcoat:1,clearcoatRoughness:.03}),chromeMat=new THREE.MeshStandardMaterial({color:0xd6d8dc,metalness:1,roughness:.12}),
   blackMat=new THREE.MeshStandardMaterial({color:0x0c0d0f,metalness:.2,roughness:.35});
-for(const T of CT){T.body=mkIM(carBodyGeo(T),carMat(T),true);T.wx=T.W/2-.085;if(T.tram)continue;
+for(const T of CT){T.body=mkIM(carBodyGeo(T),carMat(T),false);T.ghost=mkGhost(carBodyGeo(T,true),MAXC);T.wx=T.W/2-.085;if(T.tram)continue;
   const h=T.L/2,mz=T.cf-.12,my=T.belt+.06,mx=T.W/2+.06,mir=[];
   for(const sd of[1,-1]){mir.push(new THREE.SphereGeometry(.1,10,8).scale(.55,.62,1).translate(sd*mx,my,mz),new THREE.BoxGeometry(.16,.03,.06).translate(sd*(mx-.1),my-.03,mz+.02));}
-  T.mir=mkIM(mergeGeometries(mir),mirMat,true);
+  T.mir=mkIM(mergeGeometries(mir),mirMat,false);
   const ch=[];for(const sd of[1,-1])ch.push(new THREE.CylinderGeometry(.045,.05,.16,12,1,true).rotateX(PI/2).translate(sd*T.W*.29,T.yb+.13,-h+.03));
   if(!T.wing)for(const sd of[1,-1])ch.push(new THREE.CylinderGeometry(.045,.05,.16,12,1,true).rotateX(PI/2).translate(sd*T.W*.21,T.yb+.13,-h+.03));
   T.chr=mkIM(mergeGeometries(ch),chromeMat,false);
@@ -105,11 +108,12 @@ for(const T of CT){T.body=mkIM(carBodyGeo(T),carMat(T),true);T.wx=T.W/2-.085;if(
   for(let k=-2;k<=2;k++)bk.push(new THREE.BoxGeometry(.02,.14,.36).translate(k*T.W*.12,T.yb+.1,-h+.18));
   if(T.wing){bk.push(new THREE.BoxGeometry(T.W*.84,.03,.32).translate(0,T.deck+.36,-h+.3));for(const sd of[1,-1])bk.push(new THREE.BoxGeometry(.03,.36,.16).translate(sd*T.W*.28,T.deck+.18,-h+.34));
     for(const sd of[1,-1])bk.push(new THREE.BoxGeometry(.05,.26,.5).translate(sd*(T.W/2-.02),T.belt-.16,-.32));}
-  T.drk=mkIM(mergeGeometries(bk),blackMat,true);}
+  T.drk=mkIM(mergeGeometries(bk),blackMat,false);}
 // wheels: rubber tyre, multi-spoke alloy rim + brake disc (spin), caliper (steers but doesn't spin). Built around the Y axis, then turned to X.
 const V2w=(x,y)=>new THREE.Vector2(x,y),paintW=(g,v)=>{const n=g.attributes.position.count,a=new Float32Array(n*3).fill(v);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;};
 const tyreIM=(()=>{const g=new THREE.LatheGeometry([[.7,-.125],[.9,-.13],[.975,-.105],[1,-.05],[1,.05],[.975,.105],[.9,.13],[.7,.125]].map(q=>V2w(q[0],q[1])),22).rotateZ(PI/2);
-  const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x111214,roughness:.88}),MAXC*4);im.count=0;im.frustumCulled=false;im.castShadow=true;scene.add(im);return im;})();
+  const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x111214,roughness:.88}),MAXC*4);im.count=0;im.frustumCulled=false;scene.add(im);return im;})();
+const tyreGhost=mkGhost(new THREE.CylinderGeometry(1,1,.26,8,1).rotateZ(PI/2),MAXC*4); // the tyre's shadow: 8 sides instead of 22
 const rimIM=(()=>{const P=[paintW(new THREE.LatheGeometry([[.6,-.11],[.66,-.1],[.7,.1],[.66,.125],[.6,.11]].map(q=>V2w(q[0],q[1])),22),.85),
     paintW(new THREE.CylinderGeometry(.63,.63,.05,22,1,true).translate(0,-.05,0),.25),
     paintW(new THREE.CylinderGeometry(.5,.5,.025,22).translate(0,-.04,0),.42),
@@ -326,4 +330,4 @@ function pathTo(a,b){
 }
 
 await stage(.76,'Filling the sidewalks');
-export { CARCOL, CT, MAXC, SLOTS, TRAFFIC_N, TRAM_N, beamMat, beams, calIM, carHitsPeds, carLit, carStatic, cars, collideCars, copBars, crash, drive, mkCar, nearestNode, pathTo, rimIM, rmCar, spawnTraffic, spot, stepTraffic, tickSlots, tyreIM };
+export { CARCOL, CT, MAXC, SLOTS, TRAFFIC_N, TRAM_N, beamMat, beams, calIM, carHitsPeds, carLit, carStatic, cars, collideCars, copBars, crash, drive, mkCar, nearestNode, pathTo, rimIM, rmCar, spawnTraffic, spot, stepTraffic, tickSlots, mkGhost, tyreGhost, tyreIM };

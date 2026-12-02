@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMat, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
-import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
+import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
@@ -135,28 +135,39 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
   stream(x,z){streamTick(x,z,true);},
   get pr(){return __gs.pr;},get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;},
   // where this frame's triangles go: by pass (switching each off in turn), then the main view by material
-  tris(){const R=renderer.info.render,P=this,frame=()=>P.counts().tris,all=frame();
-    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;const noShadow=frame();renderer.shadowMap.autoUpdate=true;
-    let noAO=all;if(aoPass&&aoPass.enabled){aoPass.enabled=false;renderPass.enabled=true;noAO=frame();aoPass.enabled=true;renderPass.enabled=false;}
+  tris(){const R=renderer.info.render,P=this,frame=()=>P.counts(),A=frame(),all=A.tris;
+    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;const NS=frame(),noShadow=NS.tris;renderer.shadowMap.autoUpdate=true;
+    let NA=A;if(aoPass&&aoPass.enabled){aoPass.enabled=false;renderPass.enabled=true;NA=frame();aoPass.enabled=true;renderPass.enabled=false;}const noAO=NA.tris;
     camera.updateMatrixWorld();const fr=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const by=new Map(),c=new THREE.Vector3(),sp=new THREE.Sphere();let main=0;
     scene.traverseVisible(o=>{if(!(o.isMesh||o.isLine||o.isPoints)||!o.geometry)return;const g=o.geometry,inst=o.isInstancedMesh?o.count:1;if(!inst)return;
       if(o.frustumCulled){if(o.isInstancedMesh&&!o.boundingSphere)o.computeBoundingSphere();const b=o.boundingSphere||(g.boundingSphere||g.computeBoundingSphere(),g.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);if(!fr.intersectsSphere(sp))return;}
-      const per=Math.round(Math.min(g.index?g.index.count:g.attributes.position.count,g.drawRange.count)/(o.isMesh?3:2)),t=per*inst;main+=t;
-      const ms=Array.isArray(o.material)?o.material:[o.material],m=ms[0],k=m.uuid+(o.isInstancedMesh?'|'+per:'');let e=by.get(k);
+      const nc=Array.isArray(o.material)&&g.groups.length?g.groups.length:1,per=Math.round(Math.min(g.index?g.index.count:g.attributes.position.count,g.drawRange.count)/(o.isMesh?3:2)),t=per*inst;
+      const ms=Array.isArray(o.material)?o.material:[o.material],m=ms[0];if(m.colorWrite===false)return; // shadow-only stand-ins
+      main+=t;      const k=m.uuid+(o.isInstancedMesh?'|'+per:'');let e=by.get(k);
       const what=facMats.includes(m)||Object.values(facVar).includes(m)?'facade':Object.values(lmMats).includes(m)?'landmark':m===plainMat?'plain walls':m===landMat?'ground':m===waterMat?'water':m.type.replace('Material','');
-      if(!e)by.set(k,e={mat:what+(m.name?' '+m.name:''),obj:o.isSkinnedMesh?'skinned':o.isInstancedMesh?'instanced':o.type,per,layer:o.renderOrder,col:m.color?'#'+m.color.getHexString():'',map:m.map&&m.map.image?m.map.image.width+'px':'',shadow:o.castShadow,objs:0,inst:0,tris:0,d:0});
-      e.objs++;e.inst+=inst;e.tris+=t;if(!o.frustumCulled){const b=o.boundingSphere||(g.boundingSphere||g.computeBoundingSphere(),g.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);}
+      if(!e)by.set(k,e={mat:what+(m.name?' '+m.name:''),obj:o.isSkinnedMesh?'skinned':o.isInstancedMesh?'instanced':o.type,per,layer:o.renderOrder,col:m.color?'#'+m.color.getHexString():'',map:m.map&&m.map.image?m.map.image.width+'px':'',shadow:o.castShadow,objs:0,inst:0,tris:0,calls:0,d:0});
+      e.objs++;e.calls+=nc;e.inst+=inst;e.tris+=t;if(!o.frustumCulled){const b=o.boundingSphere||(g.boundingSphere||g.computeBoundingSphere(),g.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);}
       e.d+=hypot(sp.center.x-camera.position.x,sp.center.z-camera.position.z)*t;e.r=Math.max(e.r||0,sp.radius|0);if(!e.at)e.at=[sp.center.x|0,sp.center.z|0];});
+    // what the shadow map draws: casters inside the sun's shadow camera, by material
+    const sc=sun.shadow.camera;sc.updateMatrixWorld();const sf=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(sc.projectionMatrix,sc.matrixWorldInverse));
+    const sby=new Map();scene.traverseVisible(o=>{if(!o.isMesh||!o.castShadow||!o.geometry)return;const g=o.geometry,inst=o.isInstancedMesh?o.count:1;if(!inst)return;
+      if(o.frustumCulled){if(o.isInstancedMesh&&!o.boundingSphere)o.computeBoundingSphere();const b=o.boundingSphere||(g.boundingSphere||g.computeBoundingSphere(),g.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);if(!sf.intersectsSphere(sp))return;}else{const b=g.boundingSphere||(g.computeBoundingSphere(),g.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);}
+      const m=Array.isArray(o.material)?o.material[0]:o.material,per=Math.round(Math.min(g.index?g.index.count:g.attributes.position.count,g.drawRange.count)/3),k=m.uuid+'|'+per;let e=sby.get(k);
+      const what=facMats.includes(m)||Object.values(facVar).includes(m)?'facade':Object.values(lmMats).includes(m)?'landmark':m===plainMat?'plain walls':m.type.replace('Material','')+(m.name?' '+m.name:'');
+      if(!e)sby.set(k,e={mat:what,obj:o.isSkinnedMesh?'skinned':o.isInstancedMesh?'instanced':o.type,per,objs:0,inst:0,tris:0,col:m.color?'#'+m.color.getHexString():'',r:0,at:[sp.center.x|0,sp.center.z|0],cull:o.frustumCulled});
+      e.objs++;e.inst+=inst;e.tris+=per*inst;e.r=Math.max(e.r,sp.radius|0);});
+    const shadowTop=[...sby.values()].sort((a,b)=>b.tris-a.tris).slice(0,20);
     const top=[...by.values()].sort((a,b)=>b.tris-a.tris).slice(0,25).map(e=>({...e,d:Math.round(e.d/e.tris)}));
+    const topCalls=[...by.values()].sort((a,b)=>b.calls-a.calls).slice(0,25).map(e=>({...e,d:Math.round(e.d/Math.max(e.tris,1))}));
     // building tiles on screen: tower (1 km) or normal (400 m) tiles, detail level, distance band, and how much of it casts shadows
     const tiles={};for(const cl of STRM.list){if(cl.lod<0)continue;const d=cellDist(cl,camera.position.x,camera.position.z),band=d<600?'<600m':d<1450?'600m-1.45km':d<3000?'1.45-3km':'3km+';
       for(const o of cl.meshes){if(!o.visible||!o.geometry)continue;const b=o.geometry.boundingSphere||(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere);sp.copy(b).applyMatrix4(o.matrixWorld);if(!fr.intersectsSphere(sp))continue;
         const g=o.geometry,t=Math.round((g.index?g.index.count:g.attributes.position.count)/3),key=(cl.tall?'tower':'normal')+' lod'+cl.lod+' '+band,e=tiles[key]||(tiles[key]={tris:0,shadow:0,plain:0});
         e.tris+=t;if(o.castShadow)e.shadow+=t;if(o.material===plainMat)e.plain+=t;}}
-    const cats={};for(const e of by.values()){const c=e.mat+(e.obj==='instanced'?' (instanced)':'');cats[c]=(cats[c]||0)+e.tris;}
-    return{all,shadow:all-noShadow,ao:all-noAO,main,top,cats,tiles};}};
-if(TEST)window.__prof={scene,get landMat(){return landMat;},CULL,aoPass,renderPass,setPR,renderOnce:renderFrame};
+    const cats={},ccats={};let mainCalls=0;for(const e of by.values()){const c=e.mat+(e.obj==='instanced'?' (instanced)':'');cats[c]=(cats[c]||0)+e.tris;ccats[c]=(ccats[c]||0)+e.calls;mainCalls+=e.calls;}
+    return{all,shadow:all-noShadow,ao:all-noAO,main,top,cats,tiles,shadowTop,calls:{all:A.calls,shadow:A.calls-NS.calls,ao:A.calls-NA.calls,main:mainCalls,cats:ccats,top:topCalls}};}};
+if(TEST)window.__prof={scene,get landMat(){return landMat;},CULL,aoPass,renderPass,bloom,shafts,facMats,facVar,lmMats,plainMat,setPR,renderOnce:renderFrame};
 if(TEST)window.__front=()=>{let n=0,ok=0;for(const c of STRM.list){if(c.lod!==1||!c.shops)continue;for(const s of c.shops){for(const t of[.1,.5,.9]){n++;player.x=s.ax+(s.bx-s.ax)*t+s.nx*1.4;player.z=s.az+(s.bz-s.az)*t+s.nz*1.4;const q=nearShop();if(q&&q.n===s.n)ok++;}}}return ok+'/'+n;};
 if(TEST)window.__props=()=>{const out=[];scene.traverse(o=>{if(o.isInstancedMesh&&PROPS&&Object.values(PROPS).some(p=>p.geo===o.geometry)&&o.count){const m=new THREE.Matrix4();o.getMatrixAt(0,m);const v=new THREE.Vector3().setFromMatrixPosition(m);out.push([Object.keys(PROPS).find(k=>PROPS[k].geo===o.geometry),v.x|0,v.z|0]);}});return out.slice(0,40);};
 if(TEST)window.__dbg={STRM,enterInterior,shopDoor,get ARM(){return ARM;},get MS(){return MS;},get IN(){return __gs.IN;},player,DOOR,nextStep,startMission,MISSIONS,SAVE,G,peds,interact:()=>__gs.interact(),stepFrames:n=>{for(let k=0;k<n;k++)update(1/60);}};

@@ -13,7 +13,7 @@ import * as CU from '../custody.js';
 import { ATM, C3, EDGES, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
 import { WX, night, sinE, skyU } from './02-sky.js';
 import { noiseTexture, radialTexture, speckle } from './03-textures.js';
-import { CULL, FTILE, GB, MeshBag, PV, SIGNMATS, STY, UP, WHITE, YAX, _lp, addCircle, addDecal, addVol, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, decalMat, edgePt, facMats, facVar, flat, grassTex, hsh, inPoly, lmMats, lmMeshes, mat4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, plainMat, polyArea, polyCen, polyInto, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt } from './04-world.js';
+import { CULL, shadowOnly, FTILE, GB, MeshBag, PV, SIGNMATS, STY, UP, WHITE, YAX, _lp, addCircle, addDecal, addVol, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, decalMat, edgePt, facMats, facVar, flat, grassTex, hsh, inPoly, lmMats, lmMeshes, mat4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, plainMat, polyArea, polyCen, polyInto, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt } from './04-world.js';
 later({gbBox:()=>gbBox}); // for earlier modules, read when called
 
 /* ============================== landmarks modelled by hand ============================== */
@@ -472,7 +472,7 @@ await stage(.6,'Planting parks');
 /* --- detailed trees (near level of detail): a branching trunk and limbs, ~50 leaf clusters at the twig ends, soft rounded shading,
    light shining through the leaves against the sun, and wind sway. Three variants; the old card trees take over beyond TREE_NEAR. --- */
 const TREE_NEAR=230,WIND={value:0};
-function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a);
+function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a),r2=mkRng(778),rs=(a,b)=>a+r2()*(b-a); // rs: the shadow cards' own sequence, so the trees look as before
   // leaf texture: hundreds of serrated leaves on twigs, lighter on top, transparent between
   const S=512,lc=cv(S),g=lc.getContext('2d');
   for(let k=0;k<900;k++){const an=r()*6.283,rd=Math.pow(r(),.55)*230,x=256+cos(an)*rd,y=256+sin(an)*rd,top=1-(y/S),v=r();
@@ -496,33 +496,39 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a);
       {vec3 vd=normalize(vFogW-cameraPosition);float bk=pow(max(dot(vd,uAtA.xyz),0.),4.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(.9,1.,.5)*bk*1.6*uAtB.z*(1.-uAtB.w*.8);}`).replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=.3+.7*uAtB.z;');};
   leafMat.customProgramCacheKey=()=>'leafD';
   const variants=[];
-  for(let vi=0;vi<3;vi++){const bark=[],leaves=[],H=rv(3,3.8),crownR=rv(3.2,4.2),crownH=rv(4.5,6);
-    const cyl=(a,b,r0,r1,seg)=>{const d=b.clone().sub(a),L=d.length(),c=new THREE.CylinderGeometry(r1,r0,L,seg,1,true);c.translate(0,L/2,0);
-      c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));c.translate(a.x,a.y,a.z);bark.push(c.toNonIndexed());};
+  for(let vi=0;vi<3;vi++){const bark=[],leaves=[],barkLo=[],leavesLo=[],H=rv(3,3.8),crownR=rv(3.2,4.2),crownH=rv(4.5,6);
+    const cyl=(a,b,r0,r1,seg,lo)=>{const d=b.clone().sub(a),L=d.length(),c=new THREE.CylinderGeometry(r1,r0,L,seg,1,true);c.translate(0,L/2,0);
+      c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));c.translate(a.x,a.y,a.z);bark.push(c.toNonIndexed());if(lo)barkLo.push(bark[bark.length-1]);};
     const tips=[];
-    const grow=(p,dir,len,rad,depth)=>{const q=p.clone().addScaledVector(dir,len);cyl(p,q,rad,rad*.68,depth>1?6:4);
+    const grow=(p,dir,len,rad,depth)=>{const q=p.clone().addScaledVector(dir,len);cyl(p,q,rad,rad*.68,depth>1?6:4,depth<=1);
       if(depth>=3||rad<.035){tips.push(q);return;}
       const n=depth===0?rv(3,5)|0:2+(r()<.5?1:0);
       for(let k=0;k<n;k++){const az=(k/n+r()*.3)*6.283,el=depth===0?rv(.35,.75):rv(.15,.9);
         const nd=new THREE.Vector3(cos(az)*sin(el),cos(el),sin(az)*sin(el)).lerp(dir,.35).normalize();grow(q,nd,len*rv(.55,.75),rad*.62,depth+1);}
       if(depth>0)tips.push(q);};
     // trunk with a slight lean, then limbs
-    const top=new THREE.Vector3(rv(-.25,.25),H,rv(-.25,.25));cyl(new THREE.Vector3(0,-.2,0),top,.26,.19,8);
+    const top=new THREE.Vector3(rv(-.25,.25),H,rv(-.25,.25));cyl(new THREE.Vector3(0,-.2,0),top,.26,.19,8,true);
     grow(top,new THREE.Vector3(0,1,0),rv(2,2.6),.19,0);
     // leaf clusters: at every tip, plus fill to round out the crown
     const ctr=new THREE.Vector3(0,H+crownH*.5,0);
     const pts=tips.slice();for(let k=0;k<26;k++){const a=r()*6.283,u=rv(-.6,1),rr2=Math.sqrt(1-u*u)*crownR*rv(.5,.95);pts.push(new THREE.Vector3(cos(a)*rr2,ctr.y+u*crownH*.5,sin(a)*rr2));}
-    for(const p of pts){const sz=rv(1.8,2.8);for(let k=0;k<3;k++){const q=new THREE.PlaneGeometry(sz,sz).toNonIndexed();q.rotateX(rv(-1.2,1.2));q.rotateY(r()*6.283);q.translate(p.x,p.y,p.z);
+    for(const p of pts){const sz=rv(1.8,2.8);
+      {const q=new THREE.PlaneGeometry(sz*1.3,sz*1.3).toNonIndexed();q.rotateX(-PI/2+rs(-.5,.5));q.rotateY(rs(0,6.283));q.translate(p.x,p.y,p.z);leavesLo.push(q);} // its shadow: one card, nearly flat
+      for(let k=0;k<3;k++){const q=new THREE.PlaneGeometry(sz,sz).toNonIndexed();q.rotateX(rv(-1.2,1.2));q.rotateY(r()*6.283);q.translate(p.x,p.y,p.z);
       // normals point out of the crown so it shades like a soft round mass; inner/lower clusters get darker vertex colour (self-shadowing)
       const P=q.attributes.position,N=q.attributes.normal,cols=new Float32Array(P.count*3),nv=new THREE.Vector3();
       for(let i=0;i<P.count;i++){nv.set(P.getX(i)-ctr.x,(P.getY(i)-ctr.y)*1.3+1.2,P.getZ(i)-ctr.z);const rad=nv.length();nv.normalize();N.setXYZ(i,nv.x,nv.y,nv.z);
         const ao=clamp(.45+.55*Math.hypot(P.getX(i),P.getZ(i))/crownR,.4,1)*clamp(.65+.35*(P.getY(i)-H)/crownH,.55,1.05);cols[i*3]=cols[i*3+1]=cols[i*3+2]=ao;}
       q.setAttribute('color',new THREE.BufferAttribute(cols,3));leaves.push(q);}}
-    const bg=mergeGeometries(bark);const lg=mergeGeometries(leaves);variants.push({bg,lg});}
+    const bg=mergeGeometries(bark);const lg=mergeGeometries(leaves);variants.push({bg,lg,bs:mergeGeometries(barkLo),ls:mergeGeometries(leavesLo)});}
   // the near trees by variant; scale so the crown sits roughly where the old canopy was
   const items=[[],[],[]];for(const t of list){const h=hsh(t.x*1.3,t.z*.7),vi=floor(h*3),y=t.y||0,g2=.75+hsh(t.x,t.z)*.4;
     items[vi].push({x:t.x,z:t.z,m:mat4(t.x,y,t.z,hsh(t.z,t.x)*6,t.s*.95),c:C3(g2*.92,g2,g2*.78)});}
-  for(let vi=0;vi<3;vi++){chunkedInstanced(variants[vi].bg,barkMat,items[vi].map(o=>({x:o.x,z:o.z,m:o.m})),true,TREE_NEAR);chunkedInstanced(variants[vi].lg,leafMat,items[vi],true,TREE_NEAR);}
+  // their shadows come from a lighter copy: trunk and main limbs, one leaf card per cluster (~1/4 of the triangles), drawn only into the shadow map
+  const barkSh=shadowOnly(new THREE.MeshBasicMaterial()),leafSh=shadowOnly(new THREE.MeshBasicMaterial({map:lt,alphaTest:.5,side:THREE.DoubleSide}));
+  for(let vi=0;vi<3;vi++){const at=items[vi].map(o=>({x:o.x,z:o.z,m:o.m}));
+    chunkedInstanced(variants[vi].bg,barkMat,at,false,TREE_NEAR);chunkedInstanced(variants[vi].lg,leafMat,items[vi],false,TREE_NEAR);
+    chunkedInstanced(variants[vi].bs,barkSh,at,true,TREE_NEAR);chunkedInstanced(variants[vi].ls,leafSh,at,true,TREE_NEAR);}
 }
 /* --- street furniture, trees and signals --- */
 const trunkM=[],lampItems=[],bulbM=[],poolM=[],binM=[],hydM=[],TREES=[];
@@ -707,4 +713,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };

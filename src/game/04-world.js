@@ -24,6 +24,15 @@ function packedInstanced(geo,mat,mf,cf,shadow){
   if(cf)im.instanceColor=new THREE.InstancedBufferAttribute(cf,3);
   im.castShadow=!!shadow;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);return im;
 }
+/* Shadow-only materials: coarse stand-ins (cars, wheels, distant people, trees) drawn into the sun's shadow map in place of the detailed
+   meshes, but never in the view. three.js builds the view's draw list (skipping invisible materials) before it renders the shadow map,
+   so the materials are hidden as each render starts and switched on by the first object the shadow pass visits. */
+const SHADOW_MATS=[];
+const shadowOnly=m=>{m.colorWrite=false;m.depthWrite=false;m.visible=false;SHADOW_MATS.push(m);return m;};
+scene.onBeforeRender=()=>{for(const m of SHADOW_MATS)m.visible=false;};
+{const s=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3)),new THREE.MeshBasicMaterial());
+ s.castShadow=true;s.frustumCulled=false;s.geometry.setDrawRange(0,0);s.onBeforeShadow=()=>{for(const m of SHADOW_MATS)m.visible=true;};
+ s.parent=scene;scene.children.unshift(s);} // first in the scene, so the shadow pass reaches it before any stand-in
 // things drawn only within a radius of the camera (rmin2: only beyond that). An entry with make and no o yet is built the first
 // time it comes into range: most of the props' 27,000 chunk meshes are never near the camera in a session, so they aren't built at load
 const CULL=[];
@@ -853,4 +862,4 @@ class MeshBag{ // merges three.js primitives per material so a landmark costs a 
 }
 
 await stage(.5,'Raising landmarks');
-export { BASINS, BRAND, CULL, FTILE, GB, HK, MeshBag, ONE, PO, PV, SH, SIGNMATS, STX, STY, UP, WHITE, XAX, YAX, ZONES, _e, _lp, _lq, _m, _q, _s, _v, addCircle, addDecal, addVol, archOf, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, cutLine, decalMat, edgePt, facMats, facVar, flat, grassTex, hAdd, hkey, hsh, inPoly, landMat, lmMats, lmMeshes, mat4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, pickStyle, plainMat, polyArea, polyCen, polyInto, pushOut, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt };
+export { BASINS, BRAND, CULL, shadowOnly, FTILE, GB, HK, MeshBag, ONE, PO, PV, SH, SIGNMATS, STX, STY, UP, WHITE, XAX, YAX, ZONES, _e, _lp, _lq, _m, _q, _s, _v, addCircle, addDecal, addVol, archOf, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, cutLine, decalMat, edgePt, facMats, facVar, flat, grassTex, hAdd, hkey, hsh, inPoly, landMat, lmMats, lmMeshes, mat4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, pickStyle, plainMat, polyArea, polyCen, polyInto, pushOut, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt };

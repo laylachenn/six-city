@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { __gs, __late, later } from './shared.js';
-import { PI, REAL, TEST, abs, cos, lerp, max, min, renderer, scene, sin, smooth } from './01-core.js';
+import { PI, REAL, TEST, abs, camera, cos, hypot, lerp, max, min, renderer, scene, sin, smooth } from './01-core.js';
 import { XAX } from './04-world.js';
 import { renderFrame } from './05-landmarks.js';
+import { mkGhost } from './06-cars.js';
 import { PIMS, pedPose, peds } from './07-people.js';
 import { G, player } from './08-input.js';
 later({poseRigs:()=>poseRigs,useRigs:()=>useRigs}); // for earlier modules, read when called
@@ -134,13 +135,20 @@ const _qt=new THREE.Quaternion(),_qa=new THREE.Quaternion(),qSp=new THREE.Quater
 // every driven bone gets an absolute rotation (relative to its rest pose, in character space); this converts it to the bone's local rotation
 const driveBone=(b,r,Ap,Ac)=>b.quaternion.copy(r.pi).multiply(_qt.copy(Ap).invert()).multiply(Ac).multiply(r.q);
 const _mh2=new THREE.Matrix4();
+// Shadows: a skinned person is ~13k triangles in the shadow map too. Within SHADOW_NEAR of the camera they cast their own animated
+// shadow; further out a capsule stands in (a few texels of shadow either way, so the shape and the stride don't show)
+const SHADOW_NEAR=45,pedGhost=mkGhost(new THREE.CapsuleGeometry(.2,1.3,2,6).translate(0,.85,0),64),_gm=new THREE.Matrix4();
+function rigShadow(r,on){if(r.cast===on)return;r.cast=on;r.root.traverse(o=>{if(!o.isMesh)return;if(o.userData.cs0===undefined)o.userData.cs0=o.castShadow;o.castShadow=on&&o.userData.cs0;});}
 function poseRigs(){
+  let gn=0;const cx=camera.position.x,cz=camera.position.z;
   for(const p of peds){
     const r=p.rig;if(!r)continue;const root=r.root,vis=!p.hidden&&abs(p.x-__gs.FX)<95&&abs(p.z-__gs.FZ)<95;root.visible=vis;if(!vis)continue;
+    const near=p===player||hypot(p.x-cx,p.z-cz)<SHADOW_NEAR;rigShadow(r,near);
     const A=p.amp,ph=p.phase,s=sin(ph),c=cos(ph),run=smooth(.62,.95,A),walk=1-run,R=r.g.rest,B=r.b,PZ=pedPose(p),cr=PZ&&PZ.crouch?1:0;
     // body bounce: walking dips at mid-stance, running lifts during each flight phase (twice per stride)
     const bob=walk*abs(c)*.03*A+run*(abs(sin(ph))*.075-.035);
     root.position.set(p.x,p.y+bob+p.lie*.12-cr*.48,p.z);root.rotation.set(-p.lie*(p.fb||1),p.th,p.roll||0);root.scale.setScalar(p.sc*(p.male?.97:1));
+    if(!near&&gn<pedGhost.instanceMatrix.count){root.quaternion.setFromEuler(root.rotation);pedGhost.setMatrixAt(gn++,_gm.compose(root.position,root.quaternion,root.scale));}
     const lean=A*(.05+run*.2)+cr*.45,twist=s*A*(.12+run*.08),breathe=sin(G.sigT*1.5+p.sc*50)*.012*(1-A);
     qSp.setFromEuler(_eu.set(lean+breathe,twist,0,'YXZ'));
     q1.copy(QI).slerp(qSp,.33);q2.copy(QI).slerp(qSp,.66);
@@ -180,6 +188,7 @@ function poseRigs(){
       p.hairMesh.matrix.makeRotationAxis(r.g.hairAxis,p.hairSw).multiply(r.g.headInv);
     }
   }
+  pedGhost.count=gn;pedGhost.instanceMatrix.needsUpdate=true;
 }
 const charsReady=loadChars().catch(e=>{console.warn('CHARS not loaded, using built-in characters:',e&&(e.message||e.type)||e);G.charNote=true;});
 

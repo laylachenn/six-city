@@ -181,6 +181,13 @@ async function main() {
           console.log(`      frame ${k(T.all)} = shadow map ${k(T.shadow)} (${pc(T.shadow)}) + ambient occlusion ${k(T.ao)} (${pc(T.ao)}) + the rest ${k(T.all - T.shadow - T.ao)}; main view on screen ${k(T.main)}`);
           console.log('      by kind: ' + Object.entries(T.cats).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c, v]) => `${c} ${k(v)}`).join(' · '));
           for (const [t, e] of Object.entries(T.tiles).sort((a, b) => b[1].tris - a[1].tris)) console.log(`      buildings ${t.padEnd(26)} ${k(e.tris).padStart(6)}  (plain walls ${k(e.plain)}, casting shadows ${k(e.shadow)})`);
+          console.log('      shadow map casters:');
+          for (const e of T.shadowTop) console.log(`      ${k(e.tris).padStart(6)}  ${e.obj.padEnd(9)} ${e.mat.padEnd(14)} ${String(e.objs).padStart(4)} objs ${String(e.inst).padStart(5)} inst × ${String(e.per).padStart(5)} tris  ${e.col}  at ${e.at} r${e.r}${e.cull ? '' : '  (never culled)'}`);
+          const C = T.calls, cp = v => Math.round(v / C.all * 100) + '%';
+          console.log(`      calls ${C.all} = shadow map ${C.shadow} (${cp(C.shadow)}) + ambient occlusion ${C.ao} (${cp(C.ao)}) + the rest ${C.all - C.shadow - C.ao}; main view on screen ${C.main}`);
+          console.log('      calls by kind: ' + Object.entries(C.cats).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([c, v]) => `${c} ${v}`).join(' · '));
+          for (const e of C.top) console.log(`      ${String(e.calls).padStart(5)} calls  ${e.obj.padEnd(9)} ${e.mat.padEnd(12)} ${String(e.objs).padStart(5)} objs ${k(e.tris).padStart(6)} tris  ~${String(e.d).padStart(4)} m  ${e.shadow ? 'shadow' : '      '} ${e.col} ${e.map}  at ${e.at}`);
+          console.log('      -- by triangles --');
           for (const e of T.top) console.log(`      ${k(e.tris).padStart(6)} ${String(Math.round(e.tris / T.main * 100)).padStart(3)}%  ${e.obj.padEnd(9)} ${e.mat.padEnd(12)} ${String(e.objs).padStart(5)} objs ${String(e.inst).padStart(6)} inst × ${String(e.per).padStart(5)} tris  ~${String(e.d).padStart(4)} m  L${e.layer}  ${e.shadow ? 'shadow' : '      '} ${e.col} ${e.map}  at ${e.at} r${e.r}`);
         }
         delete r.triBreak;

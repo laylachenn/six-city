@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, PI, abs, camera, cos, groundH, hypot, max, min, rnd, sin, wrap } from './01-core.js';
 import { dome, night } from './02-sky.js';
 import { ONE, YAX, _e, _m, _q, _s, _v, solidAt } from './04-world.js';
-import { CT, beams, calIM, cars, copBars, rimIM, tyreIM } from './06-cars.js';
+import { CT, beams, calIM, cars, copBars, rimIM, tyreGhost, tyreIM } from './06-cars.js';
 import { G, K, player } from './08-input.js';
 later({_e2:()=>_e2,_m2:()=>_m2,_m3:()=>_m3,camT:()=>camT}); // for earlier modules, read when called
 
@@ -16,18 +16,18 @@ function syncCars(){
   for(const c of cars){
     const T=c.T,k=cnt[c.ti]++;
     _e.set(c.pitch,c.th,c.roll,'YXZ');_m.compose(_v.set(c.x,c.y,c.z),_q.setFromEuler(_e),ONE);
-    T.body.setMatrixAt(k,_m);T.body.setColorAt(k,c.color);
+    T.body.setMatrixAt(k,_m);T.body.setColorAt(k,c.color);T.ghost.setMatrixAt(k,_m);
     if(T.mir){T.mir.setMatrixAt(k,_m);T.mir.setColorAt(k,c.color);T.chr.setMatrixAt(k,_m);T.drk.setMatrixAt(k,_m);}
     for(let w=0;w<4;w++){const front=w<2,side=w%2?1:-1,flip=side>0?PI:0,st=front?c.steer:0;
       _v.set(side*T.wx,T.wr,front?T.wf:T.wrx);_s.set(1,T.wr,T.wr);
-      _e2.set(side>0?-c.spin:c.spin,st+flip,0,'YXZ');_m2.compose(_v,_q.setFromEuler(_e2),_s);_m3.multiplyMatrices(_m,_m2);tyreIM.setMatrixAt(wn,_m3);rimIM.setMatrixAt(wn,_m3);
+      _e2.set(side>0?-c.spin:c.spin,st+flip,0,'YXZ');_m2.compose(_v,_q.setFromEuler(_e2),_s);_m3.multiplyMatrices(_m,_m2);tyreIM.setMatrixAt(wn,_m3);tyreGhost.setMatrixAt(wn,_m3);rimIM.setMatrixAt(wn,_m3);
       _e2.set(0,st+flip,0,'YXZ');_m2.compose(_v,_q.setFromEuler(_e2),_s);_m3.multiplyMatrices(_m,_m2);calIM.setMatrixAt(wn,_m3);calIM.setColorAt(wn,c.cal);wn++;}
     if(night>.05&&(c.mode==='traffic'||c.mode==='police'||c.mode==='player')){_m2.compose(_v.set(c.x,c.y+.12,c.z),_q.setFromAxisAngle(YAX,c.th),ONE);beams.setMatrixAt(bn++,_m2);}
     if((c.mode==='police'||c.copCar||(c.rb&&c.mode!=='player'))&&!c.boom&&cb<copBars.length){const L=copBars[cb++];L.g.visible=true;L.g.position.set(c.x,c.y+c.T.roofH-1.43,c.z);L.g.rotation.y=c.th;const f=(performance.now()/160|0)%2;L.a.material.color.setRGB(f?3:.25,0,0);L.b.material.color.setRGB(0,f?.02:.3,f?.25:3);}
   }
   for(let k=cb;k<copBars.length;k++)copBars[k].g.visible=false;
-  CT.forEach((T,i)=>{for(const im of[T.body,T.mir,T.chr,T.drk]){if(!im)continue;im.count=cnt[i];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}});
-  for(const im of[tyreIM,rimIM,calIM]){im.count=wn;im.instanceMatrix.needsUpdate=true;}if(calIM.instanceColor)calIM.instanceColor.needsUpdate=true;beams.count=bn;beams.instanceMatrix.needsUpdate=true;
+  CT.forEach((T,i)=>{for(const im of[T.body,T.ghost,T.mir,T.chr,T.drk]){if(!im)continue;im.count=cnt[i];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}});
+  for(const im of[tyreIM,tyreGhost,rimIM,calIM]){im.count=wn;im.instanceMatrix.needsUpdate=true;}if(calIM.instanceColor)calIM.instanceColor.needsUpdate=true;beams.count=bn;beams.instanceMatrix.needsUpdate=true;
 }
 const camT=new THREE.Vector3(),camP=new THREE.Vector3(),scopeEl=$('scope');
 let occF=1;
