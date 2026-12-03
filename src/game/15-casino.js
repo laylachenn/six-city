@@ -151,8 +151,12 @@ function gunPanel(){const o=GUNSHOP.map(([i,pr])=>({label:__late.ARM.own[i]?`${_
 // E: doors, exits and smashing cases come before talking to people
 const interact0=__gs.interact;
 __gs.interact=function(){if(PANEL){closePanel();return;}if(G.busy||G.boardOpen)return;
-  if(__gs.IN){const ex=__gs.IN.spots.exit;if(hypot(player.x-ex[0],player.z-ex[1])<3.2){exitInterior();return;}
-    for(const c of __gs.IN.cases)if(!c.broken&&hypot(player.x-c.x,player.z-c.z)<1.9){smashCase(c);return;}
+  if(__gs.IN){const ex=__gs.IN.spots.exit,de=hypot(player.x-ex[0],player.z-ex[1]);
+    // a case in reach wins over the exit when it's the nearer of the two: at Bloor Diamonds the two cases by the door are 3.4 m from it,
+    // so stepping up to one from the entrance and pressing E used to walk you out of the store mid-heist
+    let cb=null,cd=1.9;for(const c of __gs.IN.cases){const d=hypot(player.x-c.x,player.z-c.z);if(!c.broken&&d<cd){cd=d;cb=c;}}
+    if(cb&&cd<de){smashCase(cb);return;}
+    if(de<3.2){exitInterior();return;}
     const gm=nearGame();if(gm&&!(gm.kind==='cashier'&&__late.ARM.w>0)){if(gm.kind==='cashier'){if(__late.ARM.w>0)return;cagePanel();}else openGame(gm.kind);return;}
     const rg=__gs.IN.spots.register,atReg=rg&&hypot(player.x-rg[0],player.z-rg[1])<2.2;
     if(atReg&&/^(fashion|shoes|barber|beauty)$/.test(__gs.IN.T)&&__late.ARM.w===0){if(!serving())flash("NOBODY'S SERVING",1.4);else if(/^(barber|beauty)$/.test(__gs.IN.T))barberPanel(__gs.IN.name);else clothesPanel(__gs.IN.T,__gs.IN.name);return;}

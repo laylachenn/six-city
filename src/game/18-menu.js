@@ -106,7 +106,8 @@ function safeSpot(x,z){const ok=(a,b)=>walkable(a,b)&&!solidAt(a,1,b);if(ok(x,z)
 function teleportTo(x,z,name){
   if(G.busy)return;{const d=DOORS.find(q=>q.name===name||name&&q.name.startsWith(name.split(' (')[0]));if(d){x=d.at[0]+d.n[0]*2.5;z=d.at[1]+d.n[1]*2.5;}}if(BM.open)closeMap();if(PANEL)closePanel();G.busy=true;$('fade').style.opacity=1;
   setTimeout(()=>{
-    __late.offWater();const c=G.car;
+    __late.offWater();if(G.tram)__late.leaveTram(true); // or the streetcar's ride pulls you straight back to it
+    const c=G.car;
     if(c&&c.heli)__late.placeHeli(c,x,z);
     else if(c){const s=curbSpot(x,z,'park')||{x,z,th:c.th};c.x=s.x;c.z=s.z;c.th=s.th;c.vx=c.vz=c.w=c.speed=0;__gs.FX=c.x;__gs.FZ=c.z;player.x=c.x;player.z=c.z;}
     else{let s=walkable(x,z)&&!solidAt(x,1,z)?{x,z}:curbSpot(x,z,'walk')||{x,z};s=safeSpot(s.x,s.z);player.x=s.x;player.z=s.z;player.y=0;player.vy=0;__gs.FX=s.x;__gs.FZ=s.z;}

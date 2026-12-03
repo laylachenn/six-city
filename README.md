@@ -30,11 +30,12 @@ npm run perf -- --full     # also a leak check and real frame times (~2 min)
 npm run perf -- --update   # record a new baseline after a change you mean
 ```
 
-the smoke test plays through the whole game in chrome: it flies over the entire map (building every block and prop chunk), steps into every interior, starts every mission, favour, street event and race, rides each kind of vehicle and the ferry, base jumps from every tower, does winter and the rink, and plays every cutscene, failing on any page error, NaN position or frame over a second:
+the smoke test plays through the whole game in chrome: it flies over the entire map (building every block and prop chunk), steps into every interior, starts every mission, favour, street event and race, rides each kind of vehicle and the ferry, base jumps from every tower, does winter and the rink, and plays every cutscene, failing on any page error, NaN position or frame over a second. it also plays all twenty missions to the end with an autopilot (teleporting to each objective, taking the cars, doors and boats a player would, pressing e at cases and counters) and reports any it can't finish:
 
 ```
-npm run smoke                          # everything (~2 min)
+npm run smoke                          # everything (~3.5 min)
 npm run smoke -- --only=missions,races # some of it
+npm run smoke -- --only=finish --trace=h3,s1  # every autopilot move for those missions
 ```
 
 to check how a rendering change looks, `node tools/shots.mjs --out=<dir>` takes 16 screenshots (the perf spots plus shadows up close, distant towers, golden hour and night). add `--root=<checkout>` to shoot another checkout, such as a git worktree of an older commit, and compare the two folders

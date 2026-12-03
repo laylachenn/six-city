@@ -232,7 +232,8 @@ function stepLife(dt){
     if(!near){for(let k=1;k<peds.length;k++){const p=peds[k];if(!p.hidden&&!(p.gang&&p.gang.hostile)&&p.state!=='down'&&hypot(p.x-player.x,p.z-player.z)<3.4){near=p.giverKey?'Press E to talk to '+GIVERS[p.giverKey].name:'Press E to talk';break;}}}
     G.lifeHint=near;}else G.lifeHint='';
 }
-if(TEST){window.__interact=__gs.interact;window.__pick=pickOption;window.__panel=()=>PANEL&&panelEl.innerText;window.__save=SAVE;window.__houses=HOUSES;}
+if(TEST){window.__interact=()=>__gs.interact(); // through __gs, so it gets the wrappers added later (15-casino.js: doors, exits, display cases)
+window.__pick=pickOption;window.__panel=()=>PANEL&&panelEl.innerText;window.__save=SAVE;window.__houses=HOUSES;}
 
 await stage(.86,'Furnishing interiors');
 // --- clothes shops, shoe shops and barbers: E at the till (the stock and prices are in src/fashion.js)

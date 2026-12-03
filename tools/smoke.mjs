@@ -1,7 +1,7 @@
 // Smoke test: drives the whole game in Chrome and fails on anything that breaks, a page error above all.
 //   npm run smoke               everything (~2-3 min)
 //   npm run smoke -- --only=grid,interiors,missions,favours,events,races,vehicles,chutes,winter,ui,cutscenes
-//   npm run smoke -- --headed   watch it run
+//   npm run smoke -- --headed   watch it run · --only=finish --trace=h3,r3  every autopilot move for those missions
 // Phases: fly the camera over the whole play area on a grid (so every streamed block and on-demand prop chunk gets built and drawn),
 // step into every interior, start every mission, favour, street event and race, ride each kind of vehicle, BASE jump, winter and
 // the rink, open the map, board and character screens, play every cutscene. After each step it checks for page errors, thrown hooks,
@@ -35,6 +35,37 @@ const RIG = `{const W=window;W.__sm={stepMs:0,maxGap:0,gapAt:'',phase:'load'};
     if(S.armed&&gap>S.maxGap){S.maxGap=gap;S.gapAt=S.phase;}last=now;lastStep=S.stepMs;requestAnimationFrame(f);};requestAnimationFrame(f);};watch();
   W.__sim=async n=>{const S=W.__sm;for(let k=0;k<n;k+=30){const t=performance.now();W.__step(Math.min(30,n-k));S.stepMs+=performance.now()-t;
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}};
+  // mission autopilot: one nudge toward finishing the current step, the way a player would get there
+  W.__auto=()=>{const M=W.__ms&&W.__ms(),G=W.__G;if(W.__CUT&&W.__CUT())W.__endCut();if(!M)return{done:true};
+    G.hp=100;G.heat=0;G.evade=0;if(G.car&&G.car.hp>0)G.car.hp=Math.max(G.car.hp,100); // you and your car can't go down: teleporting can land you in a crash
+    const s=M.def.steps[M.i]||{},R=M.refs||{};let text='',tg=null;try{text=String(s.text?s.text(M):s.lab||'');}catch(e){}
+    if(R.tgt&&typeof R.tgt.hp==='number'&&W.__cars.includes(R.tgt))R.tgt.hp=0; // a chase: the target's wrecked
+    const mine=R.car&&W.__cars.includes(R.car)&&R.car.hp>0?R.car:null,key=M.def.id+':'+M.i;
+    const into=c=>{if(G.car)W.__toggleCar();W.__tp(c.x+2.2,c.z,0,.22,9);W.__toggleCar();};
+    // the mission's own car (steal it, get back in it), or any car when the step asks for one
+    if(mine&&G.car!==mine&&(s.needCar||/\\b(steal|get in|get back in|take)\\b/i.test(text))){into(mine);return{done:false,key,text,act:'into its car'};}
+    if(!G.car&&!mine&&!(W.__IN&&W.__IN())&&(/\\b(get|grab|steal|jack|need)\\b[^.—]*\\b(car|ride|wheels)\\b/i.test(text)||/\\b(drive|race|checkpoint|get back in)\\b/i.test(text))){
+      const c=W.__cars.filter(q=>!q.T.tram&&!q.boat&&!q.heli&&!q.bike&&q.hp>0&&q.mode!=='player').sort((a,b)=>Math.hypot(a.x-W.__dbg.player.x,a.z-W.__dbg.player.z)-Math.hypot(b.x-W.__dbg.player.x,b.z-W.__dbg.player.z))[0];
+      if(c){into(c);return{done:false,key,text,act:'into a car'};}}
+    try{tg=s.target?s.target(M):null;}catch(e){}
+    // teleporting re-places the pedestrians (and would bring a fight's fallen back), so only when it's a fair way off
+    const P=W.__dbg.player,pressE=/\\bE\\b|press e|talk to/i.test(text),far=tg&&Number.isFinite(tg[0])&&Math.hypot((G.car||P).x-tg[0],(G.car||P).z-tg[1])>(pressE?1.2:2.5);
+    const inside=W.__IN&&W.__IN();
+    // leaving a building: what walking back out of its door does
+    {let tgx=null;try{tgx=s.target?s.target(M):null;}catch(e){}const ex=inside&&W.__dbg.IN&&W.__dbg.IN.spots.exit;
+     if(inside&&((ex&&tgx&&Math.hypot(tgx[0]-ex[0],tgx[1]-ex[1])<.5)||/\\b(get out|leave|walk out|back down|head out|exit)\\b/i.test(text))){W.__exit();return{done:false,key,text,act:'out the door'};}}
+    // a boat step: board the nearest boat
+    if(/\\bboat\\b/i.test(text)&&!(G.car&&G.car.boat)&&!inside){const B=W.__HB().boats;let bi=-1,bd=1e9;B.forEach((b,i)=>{const d=Math.hypot(b.x-P.x,b.z-P.z);if(d<bd){bd=d;bi=i;}});
+      if(bi>=0){if(G.car)W.__toggleCar();W.__boat(bi);return{done:false,key,text,act:'onto a boat'};}}
+    // a door: walking in is what E there does
+    if(tg&&!inside&&/yellow door|walk in|\\bE\\b at/i.test(text)){const d=W.__doors().find(q=>Math.hypot(q[1][0]-tg[0],q[1][1]-tg[1])<3);
+      if(d){if(G.car)W.__toggleCar();W.__enter(d[0]);return{done:false,key,text,act:'through the door'};}}
+    if(far){if(inside)W.__mv(tg[0],tg[1]);else{if(G.car){G.car.vx=G.car.vz=0;}W.__tp(tg[0],tg[1],0,.22,9);}}
+    // doors, counters and people: press E once there
+    if(tg&&pressE&&!G.car){W.__step(2);try{W.__interact();}catch(e){}}
+    // a fight's wave goes down after any teleport: __tp re-places the pedestrians, which would stand the fallen back up
+    if(W.__killGang)W.__killGang();
+    return{done:false,key,text,act:tg?'to the target':'wait'};};
   W.__nan=()=>{const bad=[],P=W.__dbg&&W.__dbg.player;const chk=(w,o,ks)=>{if(o)for(const k of ks)if(typeof o[k]==='number'&&!Number.isFinite(o[k]))bad.push(w+'.'+k);};
     chk('player',P,['x','y','z','th']);chk('car',W.__G&&W.__G.car,['x','z','vx','vz']);(W.__peds||[]).forEach((p,i)=>chk('ped'+i,p,['x','z']));return bad;};}`;
 
@@ -74,6 +105,7 @@ async function main() {
       const W = window;
       if (W.__ms && W.__ms()) W.__fail();
       if (W.__CUT && W.__CUT()) W.__endCut();
+      if (W.__G.tram) { W.__G.tram.speed = 0; W.__toggleCar(); } // off the streetcar, or its ride pulls you back to it
       for (let k = 0; k < 3 && W.__G.car; k++) { const c = W.__G.car; c.vx = c.vz = 0; if (c.vy) c.vy = 0; W.__toggleCar(); W.__step(2); }
       if (W.__IN && W.__IN()) W.__exit();
       W.__G.time = 13; W.__tp(x, z, 0, .22, 9); await W.__sim(30);
@@ -96,7 +128,12 @@ async function main() {
     if (want('interiors')) {
       const t = start('interiors'); await setPhase('interiors');
       const doors = await ev(() => window.__doors().map(d => d[0]));
-      for (const id of doors) { await run(id, id => { window.__enter(id); }, 30, id); await ev(() => { if (window.__IN()) window.__exit(); }); }
+      // entering fades for 650 ms of real time before you're inside: wait for it, or the next door's entry piles up behind it
+      for (const id of doors) {
+        await ev(id => { window.__enter(id); }, id); item = id;
+        try { await page.waitForFunction('window.__IN()', { timeout: 4000, polling: 50 }); } catch { fail('door', "didn't get inside"); continue; }
+        await run(id, () => {}, 60); await ev(() => { if (window.__IN()) window.__exit(); });
+      }
       await reset(); done(t, doors.length);
     }
     if (want('missions')) {
@@ -123,6 +160,38 @@ async function main() {
       for (const id of ids) { await run(id, id => window.__raceGo(id), 300, id); await reset(); }
       done(t, ids.length);
     }
+    if (want('finish')) {
+      // play each mission to the end with the autopilot: passed, failed (with the game's reason) or stuck (on which step)
+      const t = start('finish'); await setPhase('finish'); console.log('');
+      const trace = opt('trace');
+      const list = (await ev(() => window.__dbg.MISSIONS.map(m => [m.id, m.title]))).filter(([id]) => !trace || trace.split(',').includes(id));
+      const res = { passed: 0, failed: [], stuck: [] };
+      for (const [id, title] of list) {
+        item = id;
+        const before = await ev(id => { window.__G.note = ''; window.__G.cash = Math.max(window.__G.cash, 50000); window.__mission(id); const M = window.__ms(); return { cash: window.__G.cash, started: !!M }; }, id);
+        if (!before.started) { res.failed.push(`${id} (${title}): didn't start`); continue; }
+        let last = '', same = 0, st = null, it = 0;
+        for (; it < 150; it++) {
+          st = await ev(() => window.__auto());
+          if (trace) console.log(`        ${it} ${st.act || 'done'} · ${(st.text || '').slice(0, 80)} · ${await ev(() => { const P = window.__dbg.player, c = window.__G.car; return `at ${P.x | 0},${P.z | 0}${c ? ' in ' + c.T.name + ' v' + Math.hypot(c.vx, c.vz).toFixed(1) : ''}${window.__IN() ? ' inside' : ''}`; })}`);
+          if (st.done) break;
+          same = st.key === last ? same + 1 : 0; last = st.key;
+          if (st.act === 'through the door') { try { await page.waitForFunction('window.__IN()', { timeout: 4000, polling: 50 }); } catch {} }
+          if (same === 8 || same === 20) await ev(() => { if (window.__G.car) window.__toggleCar(); }); // some steps want you on foot
+          if (same >= 40) { st.fight = await ev(() => JSON.stringify(window.__fight && window.__fight())); break; }
+          await ev(() => window.__sim(60));
+        }
+        const out = await ev(id => ({ done: window.__save.done.includes(id), note: window.__G.note || '', live: !!window.__ms() }), id);
+        const line = `${id} (${title})`;
+        if (out.done) { res.passed++; console.log(`      ✓ ${line}  ${it} s`); }
+        else if (out.live) { res.stuck.push(`${line}: stuck on "${st.text.slice(0, 110)}" (${st.act}${st.fight && st.fight !== 'null' ? ', fight ' + st.fight : ''})`); console.log(`      … ${line}  stuck on "${st.text.slice(0, 90)}" (${st.act}${st.fight && st.fight !== 'null' ? ', fight ' + st.fight : ''})`); }
+        else { res.failed.push(`${line}: ${out.note}`); console.log(`      ✗ ${line}  ${out.note}`); }
+        await reset();
+      }
+      item = '';
+      process.stdout.write(`  ${'finish'.padEnd(11)}`); done(t, list.length);
+      console.log(`              passed ${res.passed}/${list.length}${res.failed.length ? ` · failed ${res.failed.length}` : ''}${res.stuck.length ? ` · stuck ${res.stuck.length}` : ''}`);
+    }
     if (want('vehicles')) {
       const t = start('vehicles'); await setPhase('vehicles');
       const list = [
@@ -136,7 +205,7 @@ async function main() {
         ['boat', () => { window.__boat(0); }],
         // set the harbour clock so ferry 0 has just docked at its city gate, walk there, then board once a frame has seen it in
         ['ferry: to the dock', () => { const H = window.__hb, r = H.F[0].r; H.t = ((r.cycle - r.offset) % r.cycle + r.cycle) % r.cycle + 2; window.__ferryGo(0, 'A'); }, 10],
-        ['ferry: board and sail', () => { window.__G.cash = Math.max(window.__G.cash, 100); return window.__fboard() === true ? 0 : 'no ferry boarded'; }], // the fare
+        ['ferry: board and sail', () => { window.__G.cash = Math.max(window.__G.cash, 100); const r = window.__fboard(); return r === true ? 0 : 'no ferry boarded (' + r + ')'; }], // the fare
         ['helicopter 0', () => { window.__heliGo(0); }],
         ['helicopter 1', () => { window.__heliGo(1); }],
       ];
