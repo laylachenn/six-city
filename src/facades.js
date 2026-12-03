@@ -2,7 +2,7 @@
 // buildings need them. Resolves to Map key → {map,orm,emis,nrm}, each {bmp, srgb, rep} from a worker or {c, srgb, rep} (a canvas)
 // when built here. Any set a worker couldn't build (no Worker/OffscreenCanvas support, or an error) is built on the main thread,
 // from the same seed, so the result looks the same either way. ?texmain forces the main thread (to compare).
-import { FACADE_KEYS, buildFacade } from './texgen.js';
+import { FACADE_KEYS, LANDMARK_KEYS, buildFacade } from './texgen.js';
 
 const mainThread = (keys, REAL, out) => {
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; };
@@ -11,7 +11,7 @@ const mainThread = (keys, REAL, out) => {
 };
 
 export function startFacades(REAL) {
-  const out = new Map(), keys = FACADE_KEYS;
+  const out = new Map(), keys = [...FACADE_KEYS, ...LANDMARK_KEYS];
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || location.search.includes('texmain')) return Promise.resolve().then(() => mainThread(keys, REAL, out));
   // variants are heavier than base styles: deal them out so each worker gets a similar load
   const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)), parts = Array.from({ length: n }, () => []);

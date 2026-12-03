@@ -16,6 +16,7 @@ export const FACADE_KEYS=[...[0,1,2,3,4,5].map(s=>'f'+s),...Object.entries(FVAR)
 // build one set. env: cv(w,h) makes a canvas, tex(canvas,srgb,repeat) wraps one up, REAL is the realistic graphics mode.
 // Returns {map,orm,emis,nrm}, each whatever tex returned.
 export function buildFacade(key,{cv,tex,REAL}){
+  if(key[0]==='l')return buildLandmark(key,{cv,tex});
   const R=mkRng(key.split('').reduce((h,c)=>h*31+c.charCodeAt(0)|0,9173)),rr=(a,b)=>a+R()*(b-a),floor=Math.floor,PI=Math.PI;
   const speckle=(g,S,n,lo,hi,a)=>{for(let k=0;k<n;k++){const v=lo+R()*(hi-lo)|0;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.fillRect(R()*S,R()*S,1+R()*1.5,1+R()*1.5);}};
   const normalFromHeight=(c,str,rep)=>{const S=c.width,H=c.height,src=c.getContext('2d').getImageData(0,0,S,H).data,oc=cv(S,H),g=oc.getContext('2d'),im=g.createImageData(S,H);
@@ -133,4 +134,101 @@ export function buildFacade(key,{cv,tex,REAL}){
     }
     const T={map:tex(ca,true),orm:tex(co,false),emis:tex(ce,true),nrm:normalFromHeight(ch,style===0||style===3?1.6:2.6)};return T;}
   return key[0]==='f'?facadeTextures(+key[1]):facadeVariant(+key[1],+key[2]);
+}
+
+// landmark facades ('l10' … 'l20', the style numbers of STY in src/game/04-world.js): each a full PBR set (colour, roughness/metal,
+// night windows, relief) tiled like the generic facades, drawn here so they come out of the facade workers with the rest
+export const LANDMARK_KEYS=Array.from({length:11},(_,k)=>'l'+(10+k));
+export function buildLandmark(key,{cv,tex}){
+  const R=mkRng(key.split('').reduce((h,c)=>h*31+c.charCodeAt(0)|0,9173)),rr=(a,b)=>a+R()*(b-a),floor=Math.floor,PI=Math.PI,cos=Math.cos,sin=Math.sin;
+  const speckle=(g,S,n,lo,hi,a)=>{for(let k=0;k<n;k++){const v=lo+R()*(hi-lo)|0;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.fillRect(R()*S,R()*S,1+R()*1.5,1+R()*1.5);}};
+  const normalFromHeight=(c,str,rep)=>{const S=c.width,H=c.height,src=c.getContext('2d').getImageData(0,0,S,H).data,oc=cv(S,H),g=oc.getContext('2d'),im=g.createImageData(S,H);
+    normalPixels(src,S,H,str,im.data);g.putImageData(im,0,0);return tex(oc,false,rep);};
+  const STY={ARCH:10,CRYS:11,RIB:12,CHGL:13,SHARP:14,RTH:15,TITAN:16,GALL:17,BRUT:18,ROOF:19,STAD:20},st=+key.slice(1),T={};
+function texSet(W,H,fn,str){const ca=cv(W,H),ce=cv(W,H),ch=cv(W,H),co=cv(W,H),a=ca.getContext('2d'),e=ce.getContext('2d'),h=ch.getContext('2d'),o=co.getContext('2d');
+  e.fillStyle='#000';e.fillRect(0,0,W,H);h.fillStyle='#c8c8c8';h.fillRect(0,0,W,H);o.fillStyle='rgb(255,235,0)';o.fillRect(0,0,W,H);
+  fn(a,e,h,o,W,H);return{map:tex(ca,true),orm:tex(co,false),emis:tex(ce,true),nrm:normalFromHeight(ch,str||2.2)};}
+const ORM=(r,m)=>`rgb(255,${r*255|0},${m*255|0})`;
+const litWin=(e,x,y,w,h,p)=>{if(R()<p){const b=rr(.45,1),warm=R()<.75;e.fillStyle=warm?`rgb(${255*b|0},${200*b|0},${130*b|0})`:`rgb(${200*b|0},${222*b|0},${255*b|0})`;e.fillRect(x,y,w,h);}};
+  // 10 · Romanesque / Gothic stone: coursed ashlar, round-arched windows with voussoirs, a string course every floor (cell 3 m x 4.2 m)
+  if(st===STY.ARCH)T[st]=texSet(1024,1024,(a,e,h,o)=>{const cs=64;
+    a.fillStyle='#c4b49c';a.fillRect(0,0,1024,1024);speckle(a,1024,26000,120,210,.16);
+    for(let y=0;y<1024;y+=11){a.fillStyle='rgba(70,55,40,.32)';a.fillRect(0,y,1024,1.4);h.fillStyle='#9a9a9a';h.fillRect(0,y,1024,1.4);
+      for(let x=((y/11)%2)*14;x<1024;x+=28){a.fillRect(x,y,1.3,11);if(R()<.35){a.fillStyle=`rgba(${R()<.5?255:60},${R()<.5?220:40},180,.07)`;a.fillRect(x,y,28,11);a.fillStyle='rgba(70,55,40,.32)';}}}
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){const x=i*cs,y=j*cs,ww=26,cx=x+cs/2,top=y+14,bot=y+56,rx=ww/2,ry=rx*3/4.2;
+      // string course at the floor line
+      a.fillStyle='#d8cbb5';a.fillRect(x,y+cs-5,cs,5);h.fillStyle='#e8e8e8';h.fillRect(x,y+cs-5,cs,5);
+      // voussoirs + window
+      a.fillStyle='#ddd0b8';a.beginPath();a.ellipse(cx,top+ry,rx+5,ry+5,0,PI,0);a.lineTo(cx+rx+5,bot);a.lineTo(cx-rx-5,bot);a.fill();
+      a.fillStyle='rgba(80,62,45,.5)';for(let k=0;k<=8;k++){const t=PI+k/8*PI;a.fillRect(cx+cos(t)*(rx+2.5)-.6,top+ry+sin(t)*(ry+2.5)-.6,1.4,1.4);}
+      const v=R();a.fillStyle=`rgb(${38+v*20|0},${44+v*20|0},${52+v*22|0})`;a.beginPath();a.ellipse(cx,top+ry,rx,ry,0,PI,0);a.lineTo(cx+rx,bot);a.lineTo(cx-rx,bot);a.fill();
+      a.fillStyle='#cfc2aa';a.fillRect(cx-1,top,2,bot-top);a.fillRect(cx-rx,top+ry+10,ww,2);a.fillRect(cx-rx-4,bot,ww+8,4);
+      h.fillStyle='#3a3a3a';h.beginPath();h.ellipse(cx,top+ry,rx,ry,0,PI,0);h.lineTo(cx+rx,bot);h.lineTo(cx-rx,bot);h.fill();
+      o.fillStyle=ORM(.08,.9);o.fillRect(cx-rx,top,ww,bot-top);
+      if(R()<.36){e.save();e.beginPath();e.ellipse(cx,top+ry,rx,ry,0,PI,0);e.lineTo(cx+rx,bot);e.lineTo(cx-rx,bot);e.clip();litWin(e,cx-rx,top,ww,bot-top,1);e.restore();}}
+  },2.4);
+  // 11 · ROM Crystal: brushed aluminium bands broken by slanting glass slashes
+  if(st===STY.CRYS)T[st]=texSet(1024,1024,(a,e,h,o)=>{
+    for(let y=0;y<1024;y+=16){const v=R()*14;a.fillStyle=`rgb(${184+v|0},${188+v|0},${192+v|0})`;a.fillRect(0,y,1024,16);a.fillStyle='rgba(90,95,100,.6)';a.fillRect(0,y,1024,1.5);h.fillStyle='#8a8a8a';h.fillRect(0,y,1024,1.5);}
+    o.fillStyle=ORM(.38,.85);o.fillRect(0,0,1024,1024);
+    for(let k=0;k<9;k++){const x=R()*1024,y=R()*1024,L=rr(260,620),an=rr(-.7,.7)+(R()<.5?0:PI/2*.0),w=rr(10,26);
+      for(const dx of[-1024,0,1024])for(const dy of[-1024,0,1024]){a.save();a.translate(x+dx,y+dy);a.rotate(an);a.fillStyle='#1b232b';a.fillRect(-L/2,-w/2,L,w);a.fillStyle='rgba(140,170,190,.35)';a.fillRect(-L/2,-w/2,L,2);a.restore();
+        e.save();e.translate(x+dx,y+dy);e.rotate(an);e.fillStyle='rgb(255,226,170)';e.globalAlpha=.8;e.fillRect(-L/2,-w/2,L,w);e.restore();
+        o.save();o.translate(x+dx,y+dy);o.rotate(an);o.fillStyle=ORM(.05,1);o.fillRect(-L/2,-w/2,L,w);o.restore();
+        h.save();h.translate(x+dx,y+dy);h.rotate(an);h.fillStyle='#555';h.fillRect(-L/2,-w/2,L,w);h.restore();}}
+  },1.6);
+  // 12 · City Hall's precast concrete shells: closely spaced vertical ribs, no windows
+  if(st===STY.RIB)T[st]=texSet(512,512,(a,e,h,o)=>{a.fillStyle='#dcd9d1';a.fillRect(0,0,512,512);speckle(a,512,9000,150,215,.2);
+    for(let x=0;x<512;x+=16){const g=a.createLinearGradient(x,0,x+16,0);g.addColorStop(0,'rgba(60,58,52,.22)');g.addColorStop(.35,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(60,58,52,.05)');a.fillStyle=g;a.fillRect(x,0,16,512);
+      const hg=h.createLinearGradient(x,0,x+16,0);hg.addColorStop(0,'#666');hg.addColorStop(.4,'#eee');hg.addColorStop(1,'#999');h.fillStyle=hg;h.fillRect(x,0,16,512);}
+    o.fillStyle=ORM(.9,0);o.fillRect(0,0,512,512);
+    for(let y=0;y<512;y+=79){a.fillStyle='rgba(70,66,60,.25)';a.fillRect(0,y,512,1.5);}
+  },3);
+  // 13 · City Hall's inner faces: tall narrow windows between thin white concrete mullions (1.5 m bays)
+  if(st===STY.CHGL)T[st]=texSet(1024,1024,(a,e,h,o)=>{const cw=32,chh=64;a.fillStyle='#e9e7e1';a.fillRect(0,0,1024,1024);o.fillStyle=ORM(.85,0);o.fillRect(0,0,1024,1024);h.fillStyle='#e0e0e0';h.fillRect(0,0,1024,1024);
+    for(let j=0;j<16;j++)for(let i=0;i<32;i++){const x=i*cw,y=j*chh,v=R();a.fillStyle=`rgb(${34+v*18|0},${52+v*18|0},${60+v*20|0})`;a.fillRect(x+4,y+6,cw-8,chh-17);
+      a.fillStyle='rgba(150,180,190,.3)';a.fillRect(x+4,y+6,cw-8,3);o.fillStyle=ORM(.06,1);o.fillRect(x+4,y+6,cw-8,chh-17);h.fillStyle='#555';h.fillRect(x+4,y+6,cw-8,chh-17);litWin(e,x+4,y+6,cw-8,chh-17,.3);}
+  },2);
+  // 14 · Sharp Centre "tabletop": white skin with a scatter of black pixels and a few windows (one 9 m storey band, 40 m wide)
+  if(st===STY.SHARP)T[st]=texSet(1024,256,(a,e,h,o)=>{a.fillStyle='#f1f1ee';a.fillRect(0,0,1024,256);o.fillStyle=ORM(.55,.1);o.fillRect(0,0,1024,256);
+    for(let k=0;k<170;k++){const s=[6,9,13,18,26][floor(R()*5)],x=floor(R()*1024/6)*6,y=floor(R()*256/6)*6,w=s*(R()<.5?1:2);a.fillStyle='#121212';a.fillRect(x,y,w,s);}
+    for(let k=0;k<14;k++){const x=R()*980,y=rr(60,170),w=rr(30,90),hh=rr(16,40);a.fillStyle='#29323a';a.fillRect(x,y,w,hh);o.fillStyle=ORM(.06,1);o.fillRect(x,y,w,hh);litWin(e,x,y,w,hh,.7);}
+  },.8);
+  // 15 · Roy Thomson Hall: diamond lattice of blue-grey glass on a silver frame
+  if(st===STY.RTH)T[st]=texSet(512,512,(a,e,h,o)=>{a.fillStyle='#c9ced2';a.fillRect(0,0,512,512);o.fillStyle=ORM(.3,.9);o.fillRect(0,0,512,512);h.fillStyle='#eee';h.fillRect(0,0,512,512);
+    const n=4,s=512/n;for(let j=-1;j<=n;j++)for(let i=-1;i<=n;i++)for(const off of[0,.5]){const cx=(i+off)*s,cy=(j+off)*s,r=s/2-4,v=R();
+      const path=g=>{g.beginPath();g.moveTo(cx,cy-r);g.lineTo(cx+r,cy);g.lineTo(cx,cy+r);g.lineTo(cx-r,cy);g.closePath();};
+      a.fillStyle=`rgb(${78+v*22|0},${90+v*22|0},${104+v*22|0})`;path(a);a.fill();o.fillStyle=ORM(.05,1);path(o);o.fill();h.fillStyle='#888';path(h);h.fill();
+      e.fillStyle=`rgba(255,${200+v*30|0},140,${.35+v*.4})`;path(e);e.fill();}
+  },1.4);
+  // 16 · AGO's blue titanium cladding: overlapping shingles that catch the light differently
+  if(st===STY.TITAN)T[st]=texSet(512,512,(a,e,h,o)=>{for(let y=0;y<512;y+=32)for(let x=((y/32)%2)*24;x<560;x+=48){const v=R();a.fillStyle=`rgb(${62+v*22|0},${110+v*30|0},${178+v*30|0})`;a.fillRect(x-24,y,46,30);
+      a.fillStyle='rgba(20,40,80,.35)';a.fillRect(x-24,y+28,46,2);h.fillStyle=`rgb(${150+v*80|0},${150+v*80|0},${150+v*80|0})`;h.fillRect(x-24,y,46,30);}
+    o.fillStyle=ORM(.3,.95);o.fillRect(0,0,512,512);},1.2);
+  // 17 · AGO Galleria Italia: Douglas-fir ribs behind the billowing glass wall on Dundas
+  if(st===STY.GALL)T[st]=texSet(1024,512,(a,e,h,o)=>{const g=a.createLinearGradient(0,0,0,512);g.addColorStop(0,'#9fb6c4');g.addColorStop(1,'#5d7282');a.fillStyle=g;a.fillRect(0,0,1024,512);o.fillStyle=ORM(.06,1);o.fillRect(0,0,1024,512);
+    for(let x=0;x<1024;x+=43){a.fillStyle='#9a6a3e';a.fillRect(x,0,9,512);a.fillStyle='rgba(255,220,170,.25)';a.fillRect(x,0,2,512);o.fillStyle=ORM(.7,0);o.fillRect(x,0,9,512);h.fillStyle='#fff';h.fillRect(x,0,9,512);e.fillStyle='rgba(255,190,120,.55)';e.fillRect(x+9,0,34,512);}
+    for(let y=0;y<512;y+=85){a.fillStyle='rgba(220,225,230,.7)';a.fillRect(0,y,1024,3);}
+  },1.2);
+  // 18 · board-formed concrete (Moriyama's Science Centre, Robarts): heavy horizontal formwork, deep-set ribbon windows
+  if(st===STY.BRUT)T[st]=texSet(1024,1024,(a,e,h,o)=>{a.fillStyle='#a9a59c';a.fillRect(0,0,1024,1024);speckle(a,1024,30000,120,200,.2);o.fillStyle=ORM(.92,0);o.fillRect(0,0,1024,1024);
+    for(let y=0;y<1024;y+=16){const v=R()*16;a.fillStyle=`rgba(${80+v|0},${78+v|0},${72+v|0},.18)`;a.fillRect(0,y,1024,2);h.fillStyle='#9a9a9a';h.fillRect(0,y,1024,2);}
+    for(let j=0;j<4;j++){const y=j*256+150;a.fillStyle='#1e2328';a.fillRect(0,y,1024,46);a.fillStyle='rgba(0,0,0,.35)';a.fillRect(0,y-10,1024,10);h.fillStyle='#303030';h.fillRect(0,y,1024,46);o.fillStyle=ORM(.08,1);o.fillRect(0,y,1024,46);
+      for(let x=0;x<1024;x+=64){a.fillStyle='#6d6a64';a.fillRect(x,y,4,46);litWin(e,x+4,y,60,46,.35);}}
+  },2.6);
+  // 19 · flat roofs: tar-and-gravel / membrane with seams, drains and weathering streaks (8 m tile)
+  if(st===STY.ROOF)T[st]=texSet(512,512,(a,e,h,o)=>{a.fillStyle='#8d8b86';a.fillRect(0,0,512,512);speckle(a,512,26000,90,190,.35);o.fillStyle=ORM(.96,0);o.fillRect(0,0,512,512);
+    for(let k=0;k<26;k++){const g=a.createRadialGradient(R()*512,R()*512,0,R()*512,R()*512,rr(30,120));{const v=R()<.5?40:200;g.addColorStop(0,`rgba(${v},${v},${v-4},.12)`);}g.addColorStop(1,'rgba(0,0,0,0)');a.fillStyle=g;a.fillRect(0,0,512,512);}
+    for(let y=0;y<512;y+=64){a.fillStyle='rgba(50,48,45,.35)';a.fillRect(0,y,512,2);h.fillStyle='#e6e6e6';h.fillRect(0,y,512,3);}
+    a.fillStyle='#3a3a3a';a.beginPath();a.arc(256,256,7,0,7);a.fill();h.fillStyle='#555';h.beginPath();h.arc(256,256,7,0,7);h.fill();},1.2);
+  // 20 · Rogers Centre: white precast panels between deep structural ribs, dark concourse openings, a blue band under the roof (32 m x 40 m tile)
+  if(st===STY.STAD)T[st]=texSet(1024,1280,(a,e,h,o,W,H)=>{a.fillStyle='#dcdcd8';a.fillRect(0,0,W,H);speckle(a,W,22000,170,235,.18);o.fillStyle=ORM(.8,0);o.fillRect(0,0,W,H);h.fillStyle='#bcbcbc';h.fillRect(0,0,W,H);
+    const y=m=>H-m/40*H; // metres up the wall -> pixels
+    for(const [m0,m1] of[[4.5,7],[15,17.5],[26,28.5]]){a.fillStyle='#24272b';a.fillRect(0,y(m1),W,y(m0)-y(m1));h.fillStyle='#4a4a4a';h.fillRect(0,y(m1),W,y(m0)-y(m1));o.fillStyle=ORM(.3,.1);o.fillRect(0,y(m1),W,y(m0)-y(m1));
+      for(let x=0;x<W;x+=21){a.fillStyle='rgba(255,255,255,.1)';a.fillRect(x,y(m1),2,y(m0)-y(m1));}if(m0===4.5)for(let x=0;x<W;x+=64)litWin(e,x+6,y(m1),52,y(m0)-y(m1),.6);}
+    for(let x=0;x<W;x+=256){const g=a.createLinearGradient(x,0,x+64,0);g.addColorStop(0,'#c9c9c4');g.addColorStop(.5,'#f2f2ee');g.addColorStop(1,'#b5b5b0');a.fillStyle=g;a.fillRect(x,0,64,H);
+      const hg=h.createLinearGradient(x,0,x+64,0);hg.addColorStop(0,'#888');hg.addColorStop(.5,'#fff');hg.addColorStop(1,'#888');h.fillStyle=hg;h.fillRect(x,0,64,H);}
+    for(let m=0;m<40;m+=3.5){a.fillStyle='rgba(90,90,85,.25)';a.fillRect(0,y(m),W,2);}
+    a.fillStyle='#1d5fd1';a.fillRect(0,y(33),W,y(31.6)-y(33));e.fillStyle='rgba(60,130,255,.6)';e.fillRect(0,y(33),W,y(31.6)-y(33));},2.4);
+  return T[st];
 }
