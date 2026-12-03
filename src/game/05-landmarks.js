@@ -719,4 +719,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, composer, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };

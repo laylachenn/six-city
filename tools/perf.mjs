@@ -3,6 +3,7 @@
 //   npm run perf -- --full    also the leak check (two more laps of the tour) and real frame times
 //   npm run perf -- --update  record a new baseline
 //   npm run perf -- --tris    where each spot's triangles go (by pass, then by material)
+//   npm run perf -- --passes  GPU time by pass: shadow map, scene, ambient occlusion, bloom and the other post-processing
 //   npm run perf -- --headed  watch it run · --only=load,yonge-dundas,casino  run some of it · --stages  load time per stage vs the baseline
 // Load time is the real game (no ?test) from opening the page to the Play button being ready and the menu's first frame on screen
 // (that frame compiles whatever shaders the warm-up missed, so it can freeze the menu), with the browser cache off,
@@ -118,6 +119,7 @@ async function measure(page, spot) {
   }, FULL);
   r.where = where;
   if (flag('tris')) r.triBreak = await page.evaluate(() => window.__perf.tris());
+  if (flag('passes')) r.passes = await page.evaluate(() => window.__perf.gpuPasses(60));
   return r;
 }
 
@@ -178,6 +180,13 @@ async function main() {
         const r = await measure(page, s);
         out.spots[s[0]] = r;
         console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms${r.gpuMs ? ` · gpu ${r.gpuMs.toFixed(1)}ms (p90 ${r.gpuP90.toFixed(1)})` : ''}${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
+        if (r.passes) {
+          const { total, passes } = r.passes, ms = v => v.toFixed(2).padStart(6) + ' ms', rows = Object.entries(passes);
+          const rest = total - rows.reduce((a, [, v]) => a + v, 0);
+          console.log(`      gpu by pass (each: whole frame minus the frame without it; whole frame ${ms(total).trim()}):`);
+          for (const [n, v] of [...rows, ['scene and the rest', rest]].sort((a, b) => b[1] - a[1])) console.log(`        ${n.padEnd(26)} ${ms(v)}  ${Math.round(v / total * 100)}%`);
+          delete r.passes;
+        }
         if (r.triBreak) {
           const T = r.triBreak, k = v => (v / 1000).toFixed(0) + 'k', pc = v => Math.round(v / T.all * 100) + '%';
           console.log(`      frame ${k(T.all)} = shadow map ${k(T.shadow)} (${pc(T.shadow)}) + ambient occlusion ${k(T.ao)} (${pc(T.ao)}) + the rest ${k(T.all - T.shadow - T.ao)}; main view on screen ${k(T.main)}`);

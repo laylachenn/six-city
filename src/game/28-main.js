@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMat, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
-import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
+import { PROPS, composer, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, autoLower, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
@@ -142,6 +142,31 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
       if(k<n){const Q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,Q);renderFrame();gl.endQuery(ext.TIME_ELAPSED_EXT);q.push(Q);k++;requestAnimationFrame(f);}
       else if(q.length)requestAnimationFrame(f);
       else{__gs.holdRender=false;out.sort((a,b)=>a-b);res(out.length?{p50:out[out.length>>1],p90:out[Math.floor(out.length*.9)]}:null);}};
+    requestAnimationFrame(f);});},
+  // GPU time per pass (npm run perf -- --passes): the whole frame is timed, then timed again with one pass left out, and the
+  // difference is that pass's cost. Timing each pass with its own query reads wrong on tile-based GPUs (Apple), which defer work
+  // across the frame. Shadows: the shadow map isn't redrawn; ambient occlusion: the plain scene pass draws in place of N8AO.
+  // Medians in ms, each mode n frames.
+  gpuPasses(n){return new Promise(res=>{const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');if(!ext){res(null);return;}
+    const outP=composer.passes.find(p=>p.constructor.name==='OutputPass'),gradeP=composer.passes.find(p=>p!==shafts&&p.uniforms&&p.uniforms.uT);
+    const ao=aoPass&&aoPass.enabled,on=p=>p&&p.enabled;
+    const M=[['all',()=>{}],['shadow map',()=>{renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;}]];
+    if(ao)M.push(['ambient occlusion (N8AO)',()=>{aoPass.enabled=false;renderPass.enabled=true;}]);
+    if(on(bloom))M.push(['bloom',()=>{bloom.enabled=false;}]);
+    if(on(shafts))M.push(['light shafts',()=>{shafts.enabled=false;}]);
+    if(on(gradeP))M.push(['colour grade',()=>{gradeP.enabled=false;}]);
+    if(on(outP))M.push(['output (tone map)',()=>{outP.enabled=false;}]);
+    // renderFrame re-enables bloom by time of day, so modes are applied around composer.render rather than through it
+    const restore=()=>{renderer.shadowMap.autoUpdate=true;if(ao){aoPass.enabled=true;renderPass.enabled=false;}if(outP)outP.enabled=true;if(gradeP)gradeP.enabled=true;shafts.enabled=true;};
+    const cr=composer.render.bind(composer),times={},pend=[];let k=0,cur=null;
+    composer.render=(...a)=>{const bl=bloom.enabled;M[cur][1]();const Q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,Q);cr(...a);gl.endQuery(ext.TIME_ELAPSED_EXT);pend.push([M[cur][0],Q]);restore();bloom.enabled=bl;};
+    __gs.holdRender=true;
+    const f=()=>{for(let i=pend.length-1;i>=0;i--){const[l,Q]=pend[i];if(gl.getQueryParameter(Q,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(ext.GPU_DISJOINT_EXT))(times[l]=times[l]||[]).push(gl.getQueryParameter(Q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(Q);pend.splice(i,1);}}
+      // modes take turns frame by frame, so a drifting clock or a busy moment hits them all alike
+      if(k<n*M.length){cur=k%M.length;renderFrame();k++;requestAnimationFrame(f);}
+      else if(pend.length)requestAnimationFrame(f);
+      else{composer.render=cr;__gs.holdRender=false;const med={};for(const l in times){const a=times[l].sort((x,y)=>x-y);med[l]=a[a.length>>1];}
+        const out={total:med.all,passes:{}};for(const[l]of M)if(l!=='all')out.passes[l]=med.all-med[l];res(out);}};
     requestAnimationFrame(f);});},
   stream(x,z){streamTick(x,z,true);},
   get pr(){return __gs.pr;},get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;},
