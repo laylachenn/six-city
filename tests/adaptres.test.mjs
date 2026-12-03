@@ -91,10 +91,9 @@ test('a smooth game, or one that resolution fixes, is never stuck', () => {
   assert.equal(until(AR.create(), 120, gpuBound(0.2, 1.2)).t, null);
 });
 
-test('stuck once it is at the minimum resolution and still missing frames', () => {
-  // fewer pixels help a little each step (so it keeps lowering) but never enough
-  const { pr, t } = until(AR.create(), 120, (p, i) => ((i * 7919 % 100) / 100 < 0.1 + 0.3 * p ? 2 * HZ60 : HZ60));
-  assert.ok(pr <= AR.MIN + 0.15, `at ${pr}`);
+test('stuck when resolution has done what it can and frames are still missed', () => {
+  // fewer pixels help a little each step (so it keeps lowering) but never enough; never severe (under half the frames late)
+  const { t } = until(AR.create(), 120, (p, i) => ((i * 7919 % 100) / 100 < 0.1 + 0.25 * p ? 2 * HZ60 : HZ60));
   assert.ok(t !== null && t < 30, `stuck at ${t}`);
 });
 
@@ -104,12 +103,12 @@ test('stuck when lowering resolution did not help (the CPU is the limit)', () =>
   assert.ok(t !== null && t < 20, `stuck at ${t}`);
 });
 
-test('after relieve(), the new preset gets 20 s before it can be stuck again, and resolution climbs back', () => {
+test('after relieve(), the new preset gets 10 s before it can be stuck again, and resolution climbs back', () => {
   const s = AR.create();
   let { pr } = until(s, 120, (p, i) => ((i * 7919 % 100) / 100 < 0.1 + 0.3 * p ? 2 * HZ60 : HZ60));
   AR.relieve(s);
-  const r = until(s, 19, () => 2 * HZ60, pr);
-  assert.equal(r.t, null, 'held for 20 s');
+  const r = until(s, 9, () => 2 * HZ60, pr);
+  assert.equal(r.t, null, 'held for 10 s');
   ({ pr } = until(s, 0.1, () => HZ60, AR.MIN));
   const smooth = play(s, 60, () => HZ60, AR.MIN);
   assert.ok(smooth.pr > AR.MIN + 0.3, `climbed to ${smooth.pr}`);
@@ -131,4 +130,22 @@ test('a machine at 1-3 fps is stuck within seconds, though each frame looks like
 test('one long pause (a hidden tab, a teleport) is never a slow machine', () => {
   const s = AR.create();
   assert.equal(until(s, 60, (p, i) => (i % 200 === 0 ? 8 : i % 50 === 0 ? 0.6 : HZ60)).t, null);
+});
+
+test('severe stutter (most frames missed) is stuck within a few seconds, at full resolution', () => {
+  const { pr, t } = until(AR.create(), 30, (p, i) => (i % 4 ? 2 * HZ60 : HZ60)); // ~3 frames in 4 late, about 34 fps
+  assert.ok(t !== null && t < 4, `stuck at ${t}`);
+  assert.ok(pr >= 1.35, `did not wait for resolution to walk down: ${pr}`);
+});
+
+test('moderate stutter goes through resolution first, not straight to a preset', () => {
+  const s = AR.create();
+  assert.equal(until(s, 10, gpuBound(0.3, 1.0)).t, null);
+});
+
+test('severe stutter right after a stall (loading, a teleport) waits out the 5 s hold', () => {
+  const s = AR.create();
+  AR.step(s, 0.6, 1.5, 1.5);
+  const { t } = until(s, 30, (p, i) => (i % 4 ? 2 * HZ60 : HZ60));
+  assert.ok(t !== null && t >= 5 && t < 9, `stuck at ${t}`);
 });
