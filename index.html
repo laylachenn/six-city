@@ -90,7 +90,7 @@
     <div class="r">Go to an address or shop<b><kbd>/</kbd></b></div>
     <div class="r">Skip an hour · weather<b><kbd>T</kbd><kbd>Y</kbd></b></div>
     <div class="r">Throw a snowball (in winter)<b><kbd>G</kbd></b></div>
-    <div class="r">Graphics quality · mute<b><kbd>P</kbd><kbd>N</kbd></b></div>
+    <div class="r">Graphics quality (also on the menu) · mute<b><kbd>P</kbd><kbd>N</kbd></b></div>
     <div class="r">Menu<b><kbd>Esc</kbd></b></div>
     <div class="r" style="color:var(--mute)">Walk into a glowing marker to start a mission · press E at a yellow door to go inside a landmark</div>
   </div>
@@ -100,6 +100,7 @@
   <div class="foot">
     <div class="segs">
       <div class="seg"><span>Graphics</span><div><button id="gfxC">Classic</button><button id="gfxR">Realistic</button></div></div>
+      <div class="seg"><span>Quality</span><div><button id="qA" title="Starts on High and steps down by itself if your computer can't keep up">Auto</button><button id="qL" title="No shadows or post-processing: for older laptops">Low</button><button id="qM">Medium</button><button id="qH">High</button></div></div>
       <div class="seg"><span>Seasons</span><div><button id="seaA" title="Spring, summer, fall and winter come round every few hours of play">Changing</button><button id="seaW">Always winter</button><button id="seaS">No winter</button></div></div>
     </div>
     <div class="credit">Downtown, midtown, East York and North York<br>Map data © OpenStreetMap contributors (ODbL)<br>Building heights &amp; aerial roof colours: City of Toronto, Open Government Licence – Toronto</div>
@@ -121,6 +122,12 @@
     try{window.__saveHook&&window.__saveHook();}catch(_){}try{localStorage.setItem('sixcity-gfx',g);}catch(_){}
     setTimeout(()=>{const u=new URL(location.href);u.searchParams.delete('gfx');location.href=u.toString();},260);};
   $('gfxC').addEventListener('click',pickGfx('classic'));$('gfxR').addEventListener('click',pickGfx('real'));
+  // quality: kept in this browser; the game (src/game/08-input.js) applies a change straight away
+  const QB={qA:'auto',qL:'0',qM:'1',qH:'2'};
+  window.__qualShow=m=>{for(const id in QB)$(id).classList.toggle('on',QB[id]===m);};
+  {let m='auto';try{m=localStorage.getItem('sixcity-quality')||'auto';}catch(e){}window.__qualShow(m);}
+  for(const id in QB)$(id).addEventListener('click',e=>{e.stopPropagation();const m=QB[id];window.__qualShow(m);
+    if(window.__qualSet)window.__qualSet(m);else try{localStorage.setItem('sixcity-quality',m);localStorage.removeItem('sixcity-quality-auto');}catch(_){}});
   // seasons: kept in this browser; the game (src/game/32-winter.js) picks the change up straight away
   const SEA={seaA:'auto',seaW:'winter',seaS:'summer'};
   window.__seasonShow=m=>{for(const id in SEA)$(id).classList.toggle('on',SEA[id]===m);};

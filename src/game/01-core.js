@@ -44,7 +44,12 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const QUAL=[{name:'Low',pr:1,shadow:0},{name:'Medium',pr:1.25,shadow:1024},{name:'High',pr:2,shadow:2048}];
-__gs.qual=2;__gs.prCap=min(devicePixelRatio,QUAL[__gs.qual].pr);__gs.pr=min(__gs.prCap,1.5);
+// graphics quality: 'auto' (the default: starts High and steps down on its own when the game can't keep up, src/game/08-input.js)
+// or a fixed Low/Medium/High picked on the menu. Kept in this browser; Auto remembers the level it settled on. Tests always run High.
+__gs.qMode='auto';__gs.qual=2;
+if(!TEST)try{const m=localStorage.getItem('sixcity-quality');if(['0','1','2'].includes(m)){__gs.qMode='fixed';__gs.qual=+m;}
+  else{const a=localStorage.getItem('sixcity-quality-auto');if(['0','1','2'].includes(a))__gs.qual=+a;}}catch(e){}
+__gs.prCap=min(devicePixelRatio,QUAL[__gs.qual].pr);__gs.pr=min(__gs.prCap,1.5);
 renderer.setPixelRatio(__gs.pr);
 renderer.setSize(innerWidth,innerHeight,false);
 const scene=new THREE.Scene();

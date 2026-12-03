@@ -182,7 +182,7 @@ body.menu #hud{opacity:0}
 #start .menu button.go.wait{background:rgba(244,245,247,.14);color:var(--fg);box-shadow:none;cursor:progress}
 #start .menu button.go.wait kbd{display:none}
 #start .foot{position:absolute;left:var(--mx);right:var(--mx);bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;font-size:11px;color:var(--mute)}
-#start .segs{display:flex;flex-direction:column;gap:10px}
+#start .segs{display:flex;flex-wrap:wrap;gap:10px 24px;max-width:660px}
 #start .seg{display:flex;align-items:center;gap:12px}
 #start .seg span{min-width:74px}
 #start .seg span{letter-spacing:.24em;text-transform:uppercase;font-weight:600;font-size:10px}

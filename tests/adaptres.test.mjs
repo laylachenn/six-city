@@ -78,3 +78,44 @@ test('lowering the quality setting caps it straight away', () => {
   const s = AR.create();
   assert.equal(AR.step(s, HZ60, 1.5, 1), 1);
 });
+
+// stuck(): the game lowers its quality preset when resolution can't fix the stutter
+function until(s, secs, frameAt, pr = 1.5, cap = 1.5) {
+  let t = 0, i = 0;
+  while (t < secs) { const dt = frameAt(pr, i++); t += dt; pr = AR.step(s, dt, pr, cap); if (AR.stuck(s)) return { pr, t }; }
+  return { pr, t: null };
+}
+
+test('a smooth game, or one that resolution fixes, is never stuck', () => {
+  assert.equal(until(AR.create(), 120, () => HZ60).t, null);
+  assert.equal(until(AR.create(), 120, gpuBound(0.2, 1.2)).t, null);
+});
+
+test('stuck once it is at the minimum resolution and still missing frames', () => {
+  // fewer pixels help a little each step (so it keeps lowering) but never enough
+  const { pr, t } = until(AR.create(), 120, (p, i) => ((i * 7919 % 100) / 100 < 0.1 + 0.3 * p ? 2 * HZ60 : HZ60));
+  assert.ok(pr <= AR.MIN + 0.15, `at ${pr}`);
+  assert.ok(t !== null && t < 30, `stuck at ${t}`);
+});
+
+test('stuck when lowering resolution did not help (the CPU is the limit)', () => {
+  const { pr, t } = until(AR.create(), 120, (p, i) => (i % 4 === 0 ? 2 * HZ60 : HZ60));
+  assert.equal(pr, 1.5, 'resolution went back up');
+  assert.ok(t !== null && t < 20, `stuck at ${t}`);
+});
+
+test('after relieve(), the new preset gets 20 s before it can be stuck again, and resolution climbs back', () => {
+  const s = AR.create();
+  let { pr } = until(s, 120, (p, i) => ((i * 7919 % 100) / 100 < 0.1 + 0.3 * p ? 2 * HZ60 : HZ60));
+  AR.relieve(s);
+  const r = until(s, 19, () => 2 * HZ60, pr);
+  assert.equal(r.t, null, 'held for 20 s');
+  ({ pr } = until(s, 0.1, () => HZ60, AR.MIN));
+  const smooth = play(s, 60, () => HZ60, AR.MIN);
+  assert.ok(smooth.pr > AR.MIN + 0.3, `climbed to ${smooth.pr}`);
+});
+
+test('a steady 30 fps on a 60 Hz screen counts as missed frames, not as a 30 Hz screen', () => {
+  const { pr } = play(AR.create(), 30, p => (p > 1.4 ? 2 * HZ60 : HZ60)); // the GPU holds 30 fps until there are fewer pixels
+  assert.ok(pr <= 1.4, `stayed at ${pr}`);
+});

@@ -43,7 +43,7 @@ addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.targe
   if(__late.BM.open)return;
   if(e.code==='KeyN'){__gs.muted=!__gs.muted;if(__late.master)__late.master.gain.value=__gs.muted?0:.5;if(__gs.muted)__late.radioHush();flash(__gs.muted?'Sound off':'Sound on');}
   if(G.car&&(e.code==='Period'||e.code==='Comma')){__late.radioCycle(e.code==='Period'?1:-1);return;}
-  if(e.code==='KeyP'){__gs.qual=(__gs.qual+1)%3;applyQuality();flash('Graphics: '+QUAL[__gs.qual].name);}
+  if(e.code==='KeyP'){setQuality(String((__gs.qual+1)%3));flash('Graphics: '+QUAL[__gs.qual].name);}
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
 });
 addEventListener('keyup',e=>{K[e.code]=false;if(e.code==='KeyQ'&&G.ready)__late.closeWheel(true);});
@@ -58,6 +58,19 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas)return;
   __gs.camYaw-=e.movementX*.0026*s;__gs.camPitch=clamp(__gs.camPitch+e.movementY*.002*s,-1.45,1.2);__gs.lastMouse=performance.now();});
 function applyQuality(){const q=QUAL[__gs.qual];if(aoPass){aoPass.enabled=__gs.qual===2;renderPass.enabled=__gs.qual!==2;}__gs.prCap=min(devicePixelRatio,q.pr);__gs.pr=min(__gs.pr,__gs.prCap);setPR(__gs.pr);
   sun.castShadow=q.shadow>0;if(q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}}
+// the menu's Quality row and the P key: 'auto', or '0' '1' '2' for a fixed Low, Medium or High. Auto starts back at High when picked
+function setQuality(m){
+  if(m==='auto'){__gs.qMode='auto';__gs.qual=2;}else{__gs.qMode='fixed';__gs.qual=+m;}
+  if(!TEST)try{localStorage.setItem('sixcity-quality',m);localStorage.removeItem('sixcity-quality-auto');}catch(e){}
+  applyQuality();if(window.__qualShow)window.__qualShow(m);}
+// Auto: src/adaptres.js says the stutter is still there with nothing left for resolution to do, so drop one preset
+// (shadows, ambient occlusion, post-processing) and remember it for next time. Returns true when it lowered.
+function autoLower(){
+  if(__gs.qMode!=='auto'||__gs.qual===0)return false;
+  __gs.qual--;applyQuality();if(!TEST)try{localStorage.setItem('sixcity-quality-auto',String(__gs.qual));}catch(e){}
+  flash('Graphics lowered to '+QUAL[__gs.qual].name+' to keep it smooth · change it on the menu',3.5);return true;}
+if(__gs.qual!==2)applyQuality();
+window.__qualSet=setQuality;if(window.__qualShow)window.__qualShow(__gs.qMode==='auto'?'auto':String(__gs.qual));
 function startGame(noLock){
   if(!G.running){G.running=true;G.menuCam=false;$('ctl').classList.remove('show');menuShow(false);$('charui').style.display='none';G.charOpen=false;__late.initAudio();if(!G.started){G.started=true;if(__late.CUTS_ON&&!__late.SAVE.done.length&&!__late.SAVE.seen.includes('prologue'))__late.playCut('prologue');else flash(G.charNote?'Detailed characters need a local server':G.welcome||'Welcome to Toronto',3);}}
   if(__late.AC&&__late.AC.state==='suspended')__late.AC.resume();
@@ -122,4 +135,4 @@ function stepPlayer(dt){
 }
 
 
-export { G, K, flash, hintEl, msgEl, player, startGame, stepPlayer, toggleCar };
+export { G, K, autoLower, flash, hintEl, msgEl, player, startGame, stepPlayer, toggleCar };

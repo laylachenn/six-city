@@ -8,7 +8,7 @@ import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMa
 import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
-import { G, K, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
+import { G, K, autoLower, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
 import { charsReady } from './09-characters.js';
 import * as AR from '../adaptres.js';
 import { stepGarage, stepJob, stepPolice, stepWanted, syncCops } from './10-police.js';
@@ -97,7 +97,9 @@ function frame(now){
   fAcc+=raw;fN++;if(fAcc>=.75){fps=round(fN/fAcc);fAcc=0;fN=0;}
   // adaptive resolution (src/adaptres.js): lower when frames are being missed, back up when there's room. Changed rarely:
   // each change rebuilds the post-processing buffers
-  if(G.running&&!__gs.prLock){const pr=AR.step(ADR,raw,__gs.pr,__gs.prCap);if(pr!==__gs.pr){__gs.pr=pr;setPR(pr);}}
+  if(G.running&&!__gs.prLock){const pr=AR.step(ADR,raw,__gs.pr,__gs.prCap);if(pr!==__gs.pr){__gs.pr=pr;setPR(pr);}
+    // and when resolution can't fix it, Auto quality drops a preset (08-input.js)
+    if(AR.stuck(ADR)&&autoLower())AR.relieve(ADR);}
   if(G.running&&!G.mapOpen&&!G.boardOpen){update(WH.open?dt*.25:__gs.slow?dt*.4:dt);if(G.frame%8===0)drawTracker();if(G.frame%3===0)drawMinimap();if(G.frame%4===0)drawHud(fps);}
   else if(G.charOpen)charPreview();
   else if(G.menuCam)update(dt);

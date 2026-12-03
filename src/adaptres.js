@@ -3,17 +3,20 @@
 // (tests/adaptres.test.mjs); src/game/28-main.js feeds it every frame's length and applies the pixel ratio it returns.
 //
 // · a frame is missed when it takes over 1.5× the display's refresh interval, estimated from the quickest recent frames
-//   (works for 60, 120 and 144 Hz screens, and follows the window to a different screen)
+//   (works for 60, 120 and 144 Hz screens, and follows the window to a different screen); never taken as slower than 50 Hz,
+//   so a game held at a steady 30 fps counts as missing every other refresh rather than passing for a 30 Hz screen
 // · more than 5% missed (three stutters a second) for 1.5 s: down 0.15 (at most every 2.25 s, never below MIN)
 // · under 2% missed for 6 s: up 0.1, but not for 20 s after a drop, and for a minute staying 0.1 under the level that stuttered
 // · if misses don't drop at all after a drop (the CPU is the limit, not pixels), go back up and don't lower again for 20 s (doubling each time
 //   in a row, up to 5 minutes)
 // · stalls over 0.25 s (loading, teleports, a hidden tab) are ignored, and it doesn't lower for 5 s after one, while the area streams in
+// · stuck(s): still over 5% missed for 6 s with nothing left for resolution to do (at MIN, or held off because lowering didn't help).
+//   The game then lowers the graphics quality preset (shadows, ambient occlusion, post-processing) and calls relieve(s)
 
-export const MIN = 0.6, WINDOW = 0.75, BAD = 0.05, GOOD = 0.02, DOWN = 0.15, UP = 0.1;
+export const REF_MAX = 1 / 50, MIN = 0.6, WINDOW = 0.75, BAD = 0.05, GOOD = 0.02, DOWN = 0.15, UP = 0.1;
 
 export function create() {
-  return { t: 0, w: 0, n: 0, miss: 0, wmin: Infinity, ref: 0, badN: 0, goodN: 0, last: -1e9, holdUp: 0, ceil: Infinity, ceilUntil: 0, noDown: 0, check: null, quiet: 0, lock: 0 };
+  return { t: 0, w: 0, n: 0, miss: 0, wmin: Infinity, ref: 0, badN: 0, goodN: 0, last: -1e9, holdUp: 0, ceil: Infinity, ceilUntil: 0, noDown: 0, check: null, quiet: 0, lock: 0, stuckN: 0, stuckHold: 0 };
 }
 
 const snap = v => Math.round(v * 20) / 20;
@@ -28,11 +31,12 @@ export function step(s, dt, pr, cap) {
   if (s.w < WINDOW) return pr;
 
   // end of a window: refresh estimate (may drift up 2% a window, to follow a slower screen), miss rate, decide
-  s.ref = s.ref ? Math.min(s.wmin, s.ref * 1.02) : s.wmin;
+  s.ref = Math.min(REF_MAX, s.ref ? Math.min(s.wmin, s.ref * 1.02) : s.wmin);
   const rate = s.n ? s.miss / s.n : 0;
   s.w = 0; s.n = 0; s.miss = 0; s.wmin = Infinity;
   s.badN = rate > BAD ? s.badN + 1 : 0;
   s.goodN = rate < GOOD ? s.goodN + 1 : 0;
+  s.stuckN = rate > BAD && (pr <= MIN || s.t < s.noDown) && s.t >= s.quiet && s.t >= s.stuckHold ? s.stuckN + 1 : 0;
 
   // a drop is judged on the frames in the three windows after it: if misses didn't fall at all, resolution wasn't the problem
   if (s.check && s.t >= s.check.at) {
@@ -51,4 +55,14 @@ export function step(s, dt, pr, cap) {
     if (np > pr) { s.last = s.t; s.goodN = 0; return np; }
   }
   return pr;
+}
+
+export const STUCK = 8; // windows (6 s)
+export const stuck = s => s.stuckN >= STUCK;
+
+// after the game lowers its quality preset: start fresh, let resolution climb back as room appears, and give the new
+// preset 20 s before it can be judged stuck again
+export function relieve(s) {
+  s.stuckN = 0; s.badN = 0; s.goodN = 0; s.check = null; s.lock = 0; s.noDown = 0; s.ceil = Infinity; s.holdUp = 0;
+  s.quiet = s.t + 5; s.stuckHold = s.t + 20;
 }
