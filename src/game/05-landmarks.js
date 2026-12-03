@@ -12,7 +12,7 @@ import * as CU from '../custody.js';
 import { ATM, C3, EDGES, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
 import { WX, night, sinE, skyU } from './02-sky.js';
 import { noiseTexture, radialTexture, speckle } from './03-textures.js';
-import { CULL, shadowOnly, FTILE, GB, MeshBag, PV, SIGNMATS, STY, UP, WHITE, YAX, _lp, addCircle, addDecal, addVol, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, decalMat, edgePt, facMats, facVar, flat, grassTex, hsh, inPoly, lmMats, lmMeshes, mat4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, plainMat, polyArea, polyCen, polyInto, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt } from './04-world.js';
+import { CULL, shadowOnly, FTILE, GB, MeshBag, PV, SIGNMATS, STY, UP, WHITE, YAX, _lp, addCircle, addDecal, addVol, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, decalMat, edgePt, facMats, facVar, flat, grassTex, hsh, inPoly, lmMats, lmMeshes, mat4, pm4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, plainMat, polyArea, polyCen, polyInto, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt } from './04-world.js';
 later({gbBox:()=>gbBox}); // for earlier modules, read when called
 
 /* ============================== landmarks modelled by hand ============================== */
@@ -388,8 +388,8 @@ await stage(.6,'Planting parks');
   const furnish=(q,fp,wd)=>{const cum=cumOf(q),tot=cum[cum.length-1];
     for(let s=8;s<tot;s+=24){let k=1;while(k<cum.length-1&&cum[k]<s)k++;const p0=q[k-1],p1=q[k],t=(s-cum[k-1])/((cum[k]-cum[k-1])||1),x=p0[0]+(p1[0]-p0[0])*t,z=p0[1]+(p1[1]-p0[1])*t,dx=p1[0]-p0[0],dz=p1[1]-p0[1],l=hypot(dx,dz)||1;
       for(const sd of[1,-1]){const ox=x-dz/l*(wd/2+.8)*sd,oz=z+dx/l*(wd/2+.8)*sd;if(!inPoly(ox,oz,fp)||solidAt(ox,1,oz))continue;
-        if((s/24|0)%2===0&&sd>0){benches.push({x:ox,z:oz,m:mat4(ox,0,oz,atan2(dz,-dx)*1+(sd>0?0:PI))});addCircle(ox,oz,.5);}
-        else if((s/24|0)%3===1&&sd<0){lampsP.push({x:ox,z:oz,m:mat4(ox,0,oz,0)});addCircle(ox,oz,.15);}}}};
+        if((s/24|0)%2===0&&sd>0){benches.push({x:ox,z:oz,m:pm4(ox,0,oz,atan2(dz,-dx)*1+(sd>0?0:PI))});addCircle(ox,oz,.5);}
+        else if((s/24|0)%3===1&&sd<0){lampsP.push({x:ox,z:oz,m:pm4(ox,0,oz,0)});addCircle(ox,oz,.15);}}}};
   // parks without mapped paths: a looping path a little inside the edge, and one across
   for(const g of PK){if(g.rp)continue;const ar=abs(polyArea(g.p));if(ar<1800||g.p.length<4)continue;const fp=flat(g.p),[cx,cz]=polyCen(g.p),r=mkRng(floor(cx*7+cz*13)),inset=min(14,sqrt(ar)*.12);
     const loop=smooth(ringOff(ccw(g.p),-inset)).filter(q=>inPoly(q[0],q[1],fp));if(loop.length<6)continue;
@@ -437,7 +437,7 @@ await stage(.6,'Planting parks');
     if(fits([[-3,-5],[6,-5],[6,4],[-3,4]])){const a=Q(-1,1.6),b=Q(1.5,-3.2);KIT.st(G,a[0],a[1],ry);KIT.sw(G,b[0],b[1],ry);const c=Q(-2.5,-1);KIT.sp(G,c[0],c[1],ry);}
     else if(fits([[-2,-2],[5,-2],[5,2],[-2,2]])){KIT.st(G,cx,cz,ry);}
     else{for(const u of[-1,1]){const q=Q(u,0);if(inP(q[0],q[1]))KIT.sp(G,q[0],q[1],ry);}}
-    for(let k=0;k<2;k++){const q=Q(9+k*3,5);if(pg.p&&inP(q[0],q[1])&&!solidAt(q[0],1,q[1])){picnic.push({x:q[0],z:q[1],m:mat4(q[0],0,q[1],ry)});addCircle(q[0],q[1],1);}}}
+    for(let k=0;k<2;k++){const q=Q(9+k*3,5);if(pg.p&&inP(q[0],q[1])&&!solidAt(q[0],1,q[1])){picnic.push({x:q[0],z:q[1],m:pm4(q[0],0,q[1],ry)});addCircle(q[0],q[1],1);}}}
   // dog parks: packed-earth ground behind a black chain-link fence with posts every 3 m
   for(const p of MAP.dogParks||[]){polyInto(surf,p,0,1/3,C3(.58,.47,.34));const [cx,cz]=polyCen(p),G=playG(cx,cz);
     for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],L=hypot(b[0]-a[0],b[1]-a[1]);if(L<.5)continue;bar(G,a,b,1.15,K,.05);bar(G,a,b,.05,K,.05);
@@ -451,7 +451,7 @@ await stage(.6,'Planting parks');
   // golf: greens with a flag, fairway sand traps
   for(const g of MAP.green.filter(q=>q.g)){const ar=abs(polyArea(g.p)),fp=flat(g.p),[cx,cz]=polyCen(g.p),r=mkRng(floor(cx+cz));let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of g.p){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}
     const n=min(18,floor(ar/18000)+2);for(let k=0,t=0;k<n&&t<n*20;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!inPoly(x,z,fp)||!inPoly(x+20,z,fp)||!inPoly(x-20,z,fp))continue;k++;
-      const gr=10+r()*6;polyInto(greenG,Array.from({length:20},(_,i)=>[x+cos(i/20*2*PI)*gr*(1+.15*sin(i*1.7)),z+sin(i/20*2*PI)*gr*.8]),0,1/6,C3(1.15,1.3,.95));flags.push({x,z,m:mat4(x+gr*.3,0,z,0)});
+      const gr=10+r()*6;polyInto(greenG,Array.from({length:20},(_,i)=>[x+cos(i/20*2*PI)*gr*(1+.15*sin(i*1.7)),z+sin(i/20*2*PI)*gr*.8]),0,1/6,C3(1.15,1.3,.95));flags.push({x,z,m:pm4(x+gr*.3,0,z,0)});
       for(let s=0;s<2;s++){const a=r()*6.3,bx=x+cos(a)*(gr+5),bz=z+sin(a)*(gr+5),br=3+r()*3;polyInto(sandG,Array.from({length:14},(_,i)=>[bx+cos(i/14*2*PI)*br*1.4,bz+sin(i/14*2*PI)*br*(.7+.2*sin(i*2.1))]),0,1/3,WHITE);}}}
   addDecal(surf.geo(),decalMat({map:noiseTexture('#c8c0b4',150,230,1,[1,1,1]),vertexColors:true,roughness:1},1.12),1.12);
   if(!track.empty){addDecal(track.geo(),decalMat({map:noiseTexture('#d8d0cc',190,240,1,[1,1,1]),vertexColors:true,roughness:.85},1.13),1.13);addDecal(trackL.geo(),decalMat({vertexColors:true,roughness:.8},1.14),1.14);}
@@ -522,7 +522,7 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a),r2
     const bg=mergeGeometries(bark);const lg=mergeGeometries(leaves);variants.push({bg,lg,bs:mergeGeometries(barkLo),ls:mergeGeometries(leavesLo)});}
   // the near trees by variant; scale so the crown sits roughly where the old canopy was
   const items=[[],[],[]];for(const t of list){const h=hsh(t.x*1.3,t.z*.7),vi=floor(h*3),y=t.y||0,g2=.75+hsh(t.x,t.z)*.4;
-    items[vi].push({x:t.x,z:t.z,m:mat4(t.x,y,t.z,hsh(t.z,t.x)*6,t.s*.95),c:C3(g2*.92,g2,g2*.78)});}
+    items[vi].push({x:t.x,z:t.z,m:pm4(t.x,y,t.z,hsh(t.z,t.x)*6,t.s*.95),c:C3(g2*.92,g2,g2*.78)});}
   // their shadows come from a lighter copy: trunk and main limbs, one leaf card per cluster (~1/4 of the triangles), drawn only into the shadow map
   const barkSh=shadowOnly(new THREE.MeshBasicMaterial()),leafSh=shadowOnly(new THREE.MeshBasicMaterial({map:lt,alphaTest:.5,side:THREE.DoubleSide}));
   for(let vi=0;vi<3;vi++){const at=items[vi].map(o=>({x:o.x,z:o.z,m:o.m}));
@@ -537,9 +537,9 @@ for(const e of EDGES){
   for(const sd of[1,-1]){let alt=(e.a*7+(sd>0?1:0))%2;
     for(let s=s0+rr(0,6);s<s1;s+=rr(9,15)){if(R()<.32)continue;edgePt(e,s,_lp);const off=(e.hw+1.4)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;TREES.push({x,z,s:rr(.8,1.15)});addCircle(x,z,.3);}
     for(let s=s0+(alt?16:0);s<s1;s+=34){edgePt(e,s,_lp);const off=(e.hw+.6)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
-      const dx=_lp.tz*sd,dz=-_lp.tx*sd,ry=atan2(dx,dz);lampItems.push({x,z,m:mat4(x,0,z,ry)});bulbM.push({x,z,m:mat4(x+dx*2.1,7.28,z+dz*2.1,ry)});poolM.push({x,z,m:mat4(x+dx*2.1,.05,z+dz*2.1,0,20,1,20)});addCircle(x,z,.2);}
+      const dx=_lp.tz*sd,dz=-_lp.tx*sd,ry=atan2(dx,dz);lampItems.push({x,z,m:pm4(x,0,z,ry)});bulbM.push({x,z,m:pm4(x+dx*2.1,7.28,z+dz*2.1,ry)});poolM.push({x,z,m:pm4(x+dx*2.1,.05,z+dz*2.1,0,20,1,20)});addCircle(x,z,.2);}
     for(let s=s0+rr(10,60);s<s1;s+=rr(90,140)){edgePt(e,s,_lp);const off=(e.hw+.9)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
-      if(R()<.5){hydM.push({x,z,m:mat4(x,0,z,R()*6)});addCircle(x,z,.2);}else{binM.push({x,z,m:mat4(x,0,z,R()*6)});addCircle(x,z,.3);}}
+      if(R()<.5){hydM.push({x,z,m:pm4(x,0,z,R()*6)});addCircle(x,z,.2);}else{binM.push({x,z,m:pm4(x,0,z,R()*6)});addCircle(x,z,.3);}}
   }
 }
 // trees mapped one by one in OpenStreetMap stand where they really are; parks get made-up ones only to make up the rest
@@ -564,7 +564,7 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
   for(let k=0;k<cpp.count;k++){nv.set(cpp.getX(k),cpp.getY(k)+.7,cpp.getZ(k)).normalize();cn.setXYZ(k,nv.x,nv.y,nv.z);}
   const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});leafMat.defines.LEAFY='';
   const farCanopy=new THREE.IcosahedronGeometry(2.1,0),farMat=new THREE.MeshStandardMaterial({color:0x2c5223,roughness:1,flatShading:true});
-  const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,m:trunkOnly?mat4(t.x,y+1.4*t.s,t.z,hsh(t.z,t.x)*6,t.s):mat4(t.x,y+4.3*t.s,t.z,hsh(t.z,t.x)*6,t.s*1.1,t.s,t.s*1.1),c:trunkOnly?null:C3(g2*.9,g2,g2*.8)};});
+  const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,m:trunkOnly?pm4(t.x,y+1.4*t.s,t.z,hsh(t.z,t.x)*6,t.s):pm4(t.x,y+4.3*t.s,t.z,hsh(t.z,t.x)*6,t.s*1.1,t.s,t.s*1.1),c:trunkOnly?null:C3(g2*.9,g2,g2*.8)};});
   chunkedInstanced(trunkGeo,trunkMat,treeItems(TREES,true),false,380,TREE_NEAR);
   chunkedInstanced(cg,leafMat,treeItems(TREES,false),false,480,TREE_NEAR);
   detailedTrees(TREES,trunkMat);
@@ -578,7 +578,7 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
     const A=NODES[e.a],B=NODES[e.b],s0=A.trim+3,s1=e.L-B.trim-3;if(s1-s0<20)continue;const sd=e.a%2?1:-1,step=(s1-s0)/max(1,round((s1-s0)/36));let prev=null;
     for(let s=s0;s<=s1+.01;s+=step){edgePt(e,s,_lp);const off=(e.hw+.75)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;
       if(!okSpot(x,z)){prev=null;continue;}const ry=atan2(_lp.tx,_lp.tz),h=10.5+r()*1.2;
-      hp.push({x,z,m:mat4(x,0,z,ry,1,h/11,1),c:C3(.8+r()*.25,.75+r()*.2,.7+r()*.15),tr:r()<.18});addCircle(x,z,.2);
+      hp.push({x,z,m:pm4(x,0,z,ry,1,h/11,1),c:C3(.8+r()*.25,.75+r()*.2,.7+r()*.15),tr:r()<.18});addCircle(x,z,.2);
       // wire attachment points: three on the crossarm, one telecom cable lower down
       const cx=cos(ry),cz=-sin(ry),pts=[[-1.05,h-.75],[0,h-.55],[1.05,h-.75],[0,h-3.4]].map(([o,y])=>[x+cx*o,y,z+cz*o]);
       if(prev){const L=wAt(x,z);for(let k=0;k<4;k++){const a=prev[k],b=pts[k],len=hypot(b[0]-a[0],b[2]-a[2]),sag=.012*len+(k===3?.25:.1);
@@ -612,7 +612,7 @@ const lightState=axis=>{const ph=(__late.G.sigT+(axis?12:0))%24;return ph<10?2:p
   const pm=[],lm=[[],[]],blades=[];
   for(const n of NODES){if(!n.sig)continue;for(const i of n.e){const e=EDGES[i];if(!e.ai)continue;const fa=e.a===n.i,s=fa?min(e.L,n.trim+.6):max(0,e.L-n.trim-.6);edgePt(e,s,_lp);
     const ux=fa?_lp.tx:-_lp.tx,uz=fa?_lp.tz:-_lp.tz,x=_lp.x+uz*(e.hw+.7),z=_lp.z-ux*(e.hw+.7);
-    if(!walkable(x,z))continue;pm.push({x,z,m:mat4(x,0,z)});lm[abs(ux)>abs(uz)?1:0].push({x,z,m:mat4(x,4.7,z)});addCircle(x,z,.18);
+    if(!walkable(x,z))continue;pm.push({x,z,m:pm4(x,0,z)});lm[abs(ux)>abs(uz)?1:0].push({x,z,m:pm4(x,4.7,z)});addCircle(x,z,.18);
     if(e.short)blades.push({x:x-uz*1.05,z:z+ux*1.05,tx:ux,tz:uz,name:e.short});}}
   chunkedInstanced(new THREE.CylinderGeometry(.08,.1,4.4,5,1,true).translate(0,2.2,0),new THREE.MeshStandardMaterial({color:0x222426,roughness:.6,metalness:.5}),pm,true,420);
   const lg=new THREE.BoxGeometry(.42,.95,.42);for(const k of[0,1])chunkedInstanced(lg,sigMats[k],lm[k],false,600);

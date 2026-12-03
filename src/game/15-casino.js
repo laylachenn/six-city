@@ -5,7 +5,7 @@ import * as CZ from '../casino.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, R, TEST, canvas, clamp, cv, floor, hypot, max, min, rnd, round, rr, scene } from './01-core.js';
-import { addCircle, chunkedInstanced, flat, inPoly, mat4, polyCen, solidAt } from './04-world.js';
+import { addCircle, chunkedInstanced, flat, inPoly, mat4, pm4, polyCen, solidAt } from './04-world.js';
 import { STRM, cellDist, curbSpot, volsOf } from './05-landmarks.js';
 import { mkCar } from './06-cars.js';
 import { peds } from './07-people.js';
@@ -195,7 +195,7 @@ marquee('science','ONTARIO SCIENCE CENTRE',12,1.8,'transparent','#ffcf3f',5.5);m
   c.scale.set(1,.7,1);c.position.set(cx,v.h+3,cz);scene.add(c);MARQ.push(c.material);}}
 // HTO Park's yellow umbrellas and Sugar Beach's pink ones (with its candy-striped rock)
 for(const [name,col] of[['HTO Park',0xffd21f],['Sugar Beach',0xff7eb6]]){const g=MAP.green.find(q=>q.n===name);if(!g)continue;const fp=flat(g.p);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of g.p){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}
-  const items=[];for(let t=0;t<400&&items.length<34;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!inPoly(x,z,fp)||solidAt(x,1,z)||items.some(o=>hypot(o.x-x,o.z-z)<4.5))continue;items.push({x,z,m:mat4(x,0,z,R()*6)});addCircle(x,z,.12);}
+  const items=[];for(let t=0;t<400&&items.length<34;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!inPoly(x,z,fp)||solidAt(x,1,z)||items.some(o=>hypot(o.x-x,o.z-z)<4.5))continue;items.push({x,z,m:pm4(x,0,z,R()*6)});addCircle(x,z,.12);}
   const geo=mergeGeometries([new THREE.CylinderGeometry(.05,.05,2.6,6).translate(0,1.3,0),new THREE.ConeGeometry(1.5,.6,10,1,true).translate(0,2.75,0)].map(q=>q.index?q.toNonIndexed():q));
   chunkedInstanced(geo,new THREE.MeshStandardMaterial({color:col,roughness:.7,side:THREE.DoubleSide}),items,true,900);
   if(name==='Sugar Beach'){const c=cv(64,256),q=c.getContext('2d');for(let k=0;k<16;k++){q.fillStyle=k%2?'#ffffff':'#f05a9a';q.save();q.translate(0,k*16);q.transform(1,.5,0,1,0,0);q.fillRect(0,0,64,16);q.restore();}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,1);
