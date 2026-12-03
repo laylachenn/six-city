@@ -39,14 +39,19 @@ const CULL=[];
 function cullTick(){const cx=camera.position.x,cz=camera.position.z;for(const q of CULL){const dx=q.x-cx,dz=q.z-cz,d2=dx*dx+dz*dz,on=d2<q.r2&&d2>=(q.rmin2||0);
   if(q.o)q.o.visible=on;else if(on){q.o=q.make();q.make=null;}}}
 const CH_SIZE=300;
+// items grouped into 300 m chunks, with matrices and colours packed as the meshes will hold them. Kept per items array: the same list
+// often goes through several times (a tree's bark, its leaves' shadow and its bark's shadow), and the chunk meshes only read the arrays
+const PACKED=new WeakMap();
+function packChunks(items){let P=PACKED.get(items);if(P)return P;
+  const n=items.length,gi=new Int32Array(n),groups=new Map(),list=[]; // number keys: ~1.3M items go through here at load
+  for(let k=0;k<n;k++){const it=items[k],i=floor(it.x/CH_SIZE),j=floor(it.z/CH_SIZE),key=(i+32768)*65536+j+32768;let G=groups.get(key);
+    if(!G){groups.set(key,G={i,j,n:0,col:!!it.c,id:list.length});list.push(G);}G.n++;gi[k]=G.id;}
+  for(const G of list){G.mf=new Float32Array(G.n*16);G.cf=G.col?new Float32Array(G.n*3):null;G.n=0;}
+  for(let k=0;k<n;k++){const it=items[k],G=list[gi[k]];G.mf.set(it.m.elements,G.n*16);if(G.cf){const c=it.c,o=G.n*3;G.cf[o]=c.r;G.cf[o+1]=c.g;G.cf[o+2]=c.b;}G.n++;}
+  PACKED.set(items,list);return list;}
 function chunkedInstanced(geo,mat,items,shadow,radius,rmin,init){ // items: {x,z,m,c}; rmin: only drawn beyond this (far level of detail); init(mesh) for each chunk
-  // group by 300 m chunk (number keys: ~900k items go through here at load), packing matrices and colours as the meshes will hold them
-  const groups=new Map(),key=it=>(floor(it.x/CH_SIZE)+32768)*65536+floor(it.z/CH_SIZE)+32768;
-  for(const it of items){const k=key(it);let G=groups.get(k);if(!G)groups.set(k,G={i:floor(it.x/CH_SIZE),j:floor(it.z/CH_SIZE),n:0,col:!!it.c});G.n++;}
-  for(const G of groups.values()){G.mf=new Float32Array(G.n*16);G.cf=G.col?new Float32Array(G.n*3):null;G.n=0;}
-  for(const it of items){const G=groups.get(key(it));it.m.toArray(G.mf,G.n*16);if(G.cf)it.c.toArray(G.cf,G.n*3);G.n++;}
   let first=true;
-  for(const G of groups.values()){const make=()=>{const im=packedInstanced(geo,mat,G.mf,G.cf,shadow);if(init)init(im);return im;};
+  for(const G of packChunks(items)){const make=()=>{const im=packedInstanced(geo,mat,G.mf,G.cf,shadow);if(init)init(im);return im;};
     // without a radius it's always drawn; otherwise build on demand, except the first chunk, so the shader warm-up sees this material
     if(!radius){make();continue;}
     CULL.push({o:first?make():null,make,x:(G.i+.5)*CH_SIZE,z:(G.j+.5)*CH_SIZE,r2:radius*radius,rmin2:(rmin||0)**2});first=false;}
