@@ -9,7 +9,8 @@
 // the faster of two loads; it fails past 25%, and the slowest loading stages are listed.
 // Draw calls, triangles, geometries, textures and shader programs come out the same every run (Math.random is seeded,
 // time, season and weather are fixed), so they fail the check past 15%. Update time is CPU and fails past 30%.
-// Render time and real frame times depend on the GPU and what else the machine is doing: reported, never failed.
+// GPU time is the median of 60 frames timed with WebGL timer queries (the frame budget at 60 fps is 16.7 ms).
+// Render time, GPU time and real frame times depend on the GPU and what else the machine is doing: reported, never failed.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -107,6 +108,7 @@ async function measure(page, spot) {
     const P = window.__perf, c = P.counts();
     c.updateMs = P.update(300);
     c.renderMs = P.render(30);
+    const g = await P.gpu(60); if (g) { c.gpuMs = g.p50; c.gpuP90 = g.p90; }
     if (!full) return c;
     const ts = [];
     await new Promise(res => { let last = performance.now(); const end = last + 2500; const f = now => { ts.push(now - last); last = now; now < end ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
@@ -156,7 +158,7 @@ async function main() {
   const only = opt('only')?.split(','), spots = SPOTS.filter(s => !only || only.includes(s[0])), doLoad = !only || only.includes('load');
   const srv = await serve(), port = srv.address().port;
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: !flag('headed'), protocolTimeout: 300000,
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
+    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-privileged-webgl-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
   const out = { when: new Date().toISOString(), gpu: '', spots: {}, leak: null };
   try {
     if (doLoad) {
@@ -175,7 +177,7 @@ async function main() {
         process.stdout.write(`  ${s[0].padEnd(16)}`);
         const r = await measure(page, s);
         out.spots[s[0]] = r;
-        console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
+        console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms${r.gpuMs ? ` · gpu ${r.gpuMs.toFixed(1)}ms (p90 ${r.gpuP90.toFixed(1)})` : ''}${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
         if (r.triBreak) {
           const T = r.triBreak, k = v => (v / 1000).toFixed(0) + 'k', pc = v => Math.round(v / T.all * 100) + '%';
           console.log(`      frame ${k(T.all)} = shadow map ${k(T.shadow)} (${pc(T.shadow)}) + ambient occlusion ${k(T.ao)} (${pc(T.ao)}) + the rest ${k(T.all - T.shadow - T.ao)}; main view on screen ${k(T.main)}`);

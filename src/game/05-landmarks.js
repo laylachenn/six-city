@@ -700,7 +700,11 @@ function setPR(v){renderer.setPixelRatio(v);composer.setPixelRatio(v);}
 // render target is bound: the game draws into the post-processing buffer (linear colour, tone mapped at the end), not straight to
 // the screen, so bind that buffer or every program gets compiled a second time, synchronously, on the first frame
 function warmShaders(){renderer.setRenderTarget(__gs.qual>0?composer.readBuffer:null);try{return renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(null);}}
-function renderFrame(){if(__gs.qual>0){stepShafts();grade.uniforms.uT.value=(grade.uniforms.uT.value+.137)%10;bloom.threshold=lerp(1.5,.8,night);bloom.strength=lerp(.22,.7,night);composer.render();}else renderer.render(scene,camera);}
+// Bloom is skipped while the sun is high outdoors: at its daytime threshold almost nothing is bright enough to glow (no visible change),
+// and on Apple GPUs its ten chained blur passes cost ~6 ms a frame. It fades in as the sun gets low (golden hour, dusk) and stays for the night.
+function renderFrame(){if(__gs.qual>0){stepShafts();grade.uniforms.uT.value=(grade.uniforms.uT.value+.137)%10;
+  const k=__gs.IN?1:smooth(.25,.05,sinE);bloom.enabled=k>.01||!bloom.warm;bloom.warm=true; // always on the first frame, so its shaders compile at load, not at dusk
+  bloom.threshold=lerp(1.5,.8,night);bloom.strength=lerp(.22,.7,night)*k;composer.render();}else renderer.render(scene,camera);}
 function updateWorldLights(dt){
   facMats.forEach((m,k)=>m.emissiveIntensity=night*(k===6?.7:1.4));for(const k in facVar)facVar[k].emissiveIntensity=night*1.4;for(const k in lmMats)lmMats[k].emissiveIntensity=night*(k==STY.RTH?.9:k==STY.GALL?1.1:1.4);LMM.glass.emissiveIntensity=night*.8;for(const m of __late.MARQ)m.emissiveIntensity=.35+night*1.1;for(const m of SIGNMATS)m.emissiveIntensity=.08+night*1.1;if(clockMat)clockMat.emissiveIntensity=.05+night*.9;
   bbTimer+=dt;if(bbTimer>7){bbTimer=0;bbTex.offset.y=(bbTex.offset.y+.25)%1;}

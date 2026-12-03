@@ -132,6 +132,15 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
   render(n){const gl=renderer.getContext(),px=new Uint8Array(4);let s=0;for(let k=0;k<n;k++){const t=performance.now();renderFrame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);s+=performance.now()-t;}return s/n;},
   counts(){renderer.info.autoReset=false;renderer.info.reset();renderFrame();renderer.info.autoReset=true;const m=renderer.info.memory;
     let objs=0;scene.traverse(()=>objs++);return{calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:m.geometries,tex:m.textures,progs:renderer.info.programs.length,objs,cars:cars.length,peds:peds.length};},
+  // GPU time per frame from timer queries (Chrome needs --enable-privileged-webgl-extensions): the game's own rendering is held
+  // while n frames are drawn here, one query each; median and 90th percentile in ms, or null without the extension
+  gpu(n){return new Promise(res=>{const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');if(!ext){res(null);return;}
+    __gs.holdRender=true;const q=[],out=[];let k=0;
+    const f=()=>{for(let i=q.length-1;i>=0;i--){const Q=q[i];if(gl.getQueryParameter(Q,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(ext.GPU_DISJOINT_EXT))out.push(gl.getQueryParameter(Q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(Q);q.splice(i,1);}}
+      if(k<n){const Q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,Q);renderFrame();gl.endQuery(ext.TIME_ELAPSED_EXT);q.push(Q);k++;requestAnimationFrame(f);}
+      else if(q.length)requestAnimationFrame(f);
+      else{__gs.holdRender=false;out.sort((a,b)=>a-b);res(out.length?{p50:out[out.length>>1],p90:out[Math.floor(out.length*.9)]}:null);}};
+    requestAnimationFrame(f);});},
   stream(x,z){streamTick(x,z,true);},
   get pr(){return __gs.pr;},get car(){return!!G.car;},get IN(){return __gs.IN&&__gs.IN.name;},
   // where this frame's triangles go: by pass (switching each off in turn), then the main view by material
@@ -167,7 +176,7 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
         e.tris+=t;if(o.castShadow)e.shadow+=t;if(o.material===plainMat)e.plain+=t;}}
     const cats={},ccats={};let mainCalls=0;for(const e of by.values()){const c=e.mat+(e.obj==='instanced'?' (instanced)':'');cats[c]=(cats[c]||0)+e.tris;ccats[c]=(ccats[c]||0)+e.calls;mainCalls+=e.calls;}
     return{all,shadow:all-noShadow,ao:all-noAO,main,top,cats,tiles,shadowTop,calls:{all:A.calls,shadow:A.calls-NS.calls,ao:A.calls-NA.calls,main:mainCalls,cats:ccats,top:topCalls}};}};
-if(TEST)window.__prof={scene,get landMat(){return landMat;},CULL,aoPass,renderPass,bloom,shafts,facMats,facVar,lmMats,plainMat,setPR,renderOnce:renderFrame};
+if(TEST)window.__prof={get sinE(){return sinE;},get night(){return night;},scene,get landMat(){return landMat;},CULL,aoPass,renderPass,bloom,shafts,facMats,facVar,lmMats,plainMat,setPR,renderOnce:renderFrame};
 if(TEST)window.__front=()=>{let n=0,ok=0;for(const c of STRM.list){if(c.lod!==1||!c.shops)continue;for(const s of c.shops){for(const t of[.1,.5,.9]){n++;player.x=s.ax+(s.bx-s.ax)*t+s.nx*1.4;player.z=s.az+(s.bz-s.az)*t+s.nz*1.4;const q=nearShop();if(q&&q.n===s.n)ok++;}}}return ok+'/'+n;};
 if(TEST)window.__props=()=>{const out=[];scene.traverse(o=>{if(o.isInstancedMesh&&PROPS&&Object.values(PROPS).some(p=>p.geo===o.geometry)&&o.count){const m=new THREE.Matrix4();o.getMatrixAt(0,m);const v=new THREE.Vector3().setFromMatrixPosition(m);out.push([Object.keys(PROPS).find(k=>PROPS[k].geo===o.geometry),v.x|0,v.z|0]);}});return out.slice(0,40);};
 if(TEST)window.__dbg={STRM,enterInterior,shopDoor,get ARM(){return ARM;},get MS(){return MS;},get IN(){return __gs.IN;},player,DOOR,nextStep,startMission,MISSIONS,SAVE,G,peds,interact:()=>__gs.interact(),stepFrames:n=>{for(let k=0;k<n;k++)update(1/60);}};

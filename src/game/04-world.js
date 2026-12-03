@@ -795,8 +795,9 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
  if(abs(wN.y)<.5&&uRev.y>0.){
   vec2 m=vMapUv*uCell.xy*16.;float tC=1./(uCell.y*16.);
   float mott=fxN(m*.17)*.6+fxN(m*.55+3.1)*.4;
-  float g1=1.-texture2D(roughnessMap,vRoughnessMapUv+vec2(0.,.45*tC)).r,g2=1.-texture2D(roughnessMap,vRoughnessMapUv+vec2(0.,1.1*tC)).r;
-  float streak=(1.-gmask)*max(g1,g2*.6)*(.45+.55*fxN(vec2(m.x*2.6,m.y*.35)))*nearK;
+  float streak=0.;
+  if(nearK>0.){float g1=1.-texture2D(roughnessMap,vRoughnessMapUv+vec2(0.,.45*tC)).r,g2=1.-texture2D(roughnessMap,vRoughnessMapUv+vec2(0.,1.1*tC)).r;
+   streak=(1.-gmask)*max(g1,g2*.6)*(.45+.55*fxN(vec2(m.x*2.6,m.y*.35)))*nearK;}
   float grime=(1.-smoothstep(.05,2.3,vFogW.y))*(.6+.4*fxN(vec2(m.x*.8,0.)));
   diffuseColor.rgb*=1.-uRev.y*clamp(.26*grime+.2*streak+(mott-.5)*.14,-.06,.4);}
  float rv=0.;
@@ -804,6 +805,9 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
   vec3 T=normalize(cross(vec3(0.,1.,0.),wN));float sg=dot(dpx,T)*dFdx(vMapUv.x)+dot(dpy,T)*dFdy(vMapUv.x);T*=sg<0.?-1.:1.;
   vec2 cell=vMapUv*16.,id=floor(cell),f=fract(cell);float cw=uCell.x,ch=uCell.y,D=4.2;
   float h1=fxH(id),h2=fxH(id+17.3),h3=fxH(id+5.1),h4=fxH(id.yx+2.9);
+  // beyond 420 m the room has faded to a flat dark interior: skip tracing it (same result)
+  float far=smoothstep(140.,420.,camD);vec3 alb;float shp,depthF;
+  if(far<1.){
   vec3 V=normalize(vFogW-cameraPosition),r=vec3(dot(V,T),V.y,max(-dot(V,wN),1e-3)),p0=vec3(f.x*cw,f.y*ch,0.);
   if(uRev.x>0.&&nearK>0.){vec2 off=clamp(r.xy*(uRev.x/max(r.z,.15)),-1.2,1.2)/(vec2(cw,ch)*16.);
    if(1.-texture2D(roughnessMap,vRoughnessMapUv+off).r<.5){rv=nearK;
@@ -814,16 +818,15 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
     float vy=abs(r.y)/(abs(r.x)+abs(r.y)+1e-3);diffuseColor.rgb=mix(diffuseColor.rgb,wc*mix(.55,r.y>0.?.36:.85,vy),rv);roughnessFactor=mix(roughnessFactor,.9,rv);}}
   float tx=abs(r.x)>1e-4?((r.x>0.?cw:0.)-p0.x)/r.x:1e5,ty=abs(r.y)>1e-4?((r.y>0.?ch:0.)-p0.y)/r.y:1e5,tz=D/r.z,t=min(min(tx,ty),tz);vec3 hp=p0+r*t;
   vec3 wall=mix(vec3(.62,.58,.52),vec3(.55,.6,.62),h2)*(.75+.35*h3),flr=mix(vec3(.32,.22,.15),vec3(.3,.3,.33),step(.5,h4)),ceil_=vec3(.78,.78,.76);
-  vec3 alb;float shp;
   if(t==tz){alb=wall*.85;shp=.9;
     float fw=cw*(.2+.25*h1),fh=.55+.9*h2*h2;if(abs(hp.x-cw*(.3+.4*h3))<fw&&hp.y<fh)alb=mix(vec3(.12,.1,.09),vec3(.35,.28,.22),h4); // furniture against the back wall
     if(h1>.7&&hp.y>1.&&hp.y<1.9&&abs(hp.x-cw*.5)<.45)alb=vec3(.15,.2,.25)+h2*.3;}   // a picture / screen
   else if(t==ty){if(r.y<0.){alb=flr;shp=.8;}else{alb=ceil_;float lp=length(vec2(hp.x-cw*.5,(hp.z-D*.45)*.6));shp=1.+2.6*smoothstep(.55,.15,lp);}}
   else{alb=wall;shp=1.;}
-  float depthF=mix(1.,.38,hp.z/D);
+  depthF=mix(1.,.38,hp.z/D);
+  alb=mix(alb,vec3(.22,.21,.2),far);depthF=mix(depthF,.6,far);shp=mix(shp,1.,far);}
+  else{alb=vec3(.22,.21,.2);depthF=.6;shp=1.;}
   float blind=h3<.3?.25+h2*.6:0.;float bnd=step(1.-blind,f.y)*step(.02,blind);   // blinds lowered from the top of the window
-  float dist=length(vFogW-cameraPosition),far=smoothstep(140.,420.,dist);
-  alb=mix(alb,vec3(.22,.21,.2),far);depthF=mix(depthF,.6,far);shp=mix(shp,1.,far);
   glassK=gmask*(1.-bl)*(1.-bnd)*(1.-rv);revK=rv;roomAlb=alb*depthF;roomShape=shp;
   metalnessFactor=mix(metalnessFactor,uCell.w,glassK);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.12,glassK);
