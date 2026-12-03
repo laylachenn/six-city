@@ -217,16 +217,19 @@ function pushOut(px,pz,r){
 await stage(.38,'Mapping sidewalks');
 /* --- where you can stand: land minus harbour slips, inside the play area --- */
 const WR=4,WX0=PLAY.x0-40,WZ0=PLAY.z0-40,WW=ceil((PLAY.x1-PLAY.x0+80)/WR),WHh=ceil((PLAY.z1-PLAY.z0+80)/WR),WALK=new Uint8Array(WW*WHh);
-function rasterPoly(p,val){for(let j=0;j<WHh;j++){const z=WZ0+(j+.5)*WR,xs=[];
-  for(let i=0,k=p.length-1;i<p.length;k=i++){const a=p[i],b=p[k];if((a[1]>z)!==(b[1]>z))xs.push(a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
-  xs.sort((a,b)=>a-b);for(let q=0;q+1<xs.length;q+=2){const i0=max(0,ceil((xs[q]-WX0)/WR-.5)),i1=min(WW-1,floor((xs[q+1]-WX0)/WR-.5));for(let i=i0;i<=i1;i++)WALK[j*WW+i]=val;}}}
+// fill a polygon into a grid of R-metre cells (even-odd, cell centres). Each edge is bucketed into the rows it crosses, so a row
+// only tests its own edges instead of every row testing every edge of the polygon (the land outline has thousands)
+function scanFill(g,p,val,X0,Z0,R,W,H){const rows=new Map();
+  for(let i=0,k=p.length-1;i<p.length;k=i++){const a=p[i],b=p[k],lo=min(a[1],b[1]),hi=max(a[1],b[1]);
+    for(let j=max(0,ceil((lo-Z0)/R-.5)-1),j1=min(H-1,ceil((hi-Z0)/R-.5));j<=j1;j++){const z=Z0+(j+.5)*R; // ±1 row of slack, then the exact test
+      if((a[1]>z)!==(b[1]>z)){let xs=rows.get(j);if(!xs)rows.set(j,xs=[]);xs.push(a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]));}}}
+  for(const[j,xs]of rows){xs.sort((a,b)=>a-b);for(let q=0;q+1<xs.length;q+=2){const i0=max(0,ceil((xs[q]-X0)/R-.5)),i1=min(W-1,floor((xs[q+1]-X0)/R-.5));for(let i=i0;i<=i1;i++)g[j*W+i]=val;}}}
+function rasterPoly(p,val){scanFill(WALK,p,val,WX0,WZ0,WR,WW,WHh);}
 rasterPoly(MAP.land,1);for(const p of MAP.landExtra||[])rasterPoly(p,1);
 /* --- the harbour: a 4 m grid over the lake, islands (walkable) and mainland (with the slips cut out later), for boats --- */
 const LK={x0:-3000,z0:700,x1:3100,z1:4400,R:4};LK.W=ceil((LK.x1-LK.x0)/LK.R);LK.H=ceil((LK.z1-LK.z0)/LK.R);
 const ISLE=new Uint8Array(LK.W*LK.H),LAND=new Uint8Array(LK.W*LK.H);
-function lkRaster(g,p,val){for(let j=0;j<LK.H;j++){const z=LK.z0+(j+.5)*LK.R,xs=[];
-  for(let i=0,k=p.length-1;i<p.length;k=i++){const a=p[i],b=p[k];if((a[1]>z)!==(b[1]>z))xs.push(a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
-  xs.sort((a,b)=>a-b);for(let q=0;q+1<xs.length;q+=2){const i0=max(0,ceil((xs[q]-LK.x0)/LK.R-.5)),i1=min(LK.W-1,floor((xs[q+1]-LK.x0)/LK.R-.5));for(let i=i0;i<=i1;i++)g[j*LK.W+i]=val;}}}
+function lkRaster(g,p,val){scanFill(g,p,val,LK.x0,LK.z0,LK.R,LK.W,LK.H);}
 for(const p of MAP.islands)lkRaster(ISLE,p,1);lkRaster(LAND,MAP.land,1);for(const p of MAP.landExtra||[])lkRaster(LAND,p,1);__gs.ISLE_ON=true;
 const lkI=(x,z)=>x<LK.x0||x>=LK.x1||z<LK.z0||z>=LK.z1?-1:floor((z-LK.z0)/LK.R)*LK.W+floor((x-LK.x0)/LK.R);
 function onIsland(x,z){const i=lkI(x,z);return i>=0&&ISLE[i]===1;}
