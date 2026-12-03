@@ -119,3 +119,16 @@ test('a steady 30 fps on a 60 Hz screen counts as missed frames, not as a 30 Hz 
   const { pr } = play(AR.create(), 30, p => (p > 1.4 ? 2 * HZ60 : HZ60)); // the GPU holds 30 fps until there are fewer pixels
   assert.ok(pr <= 1.4, `stayed at ${pr}`);
 });
+
+test('a machine at 1-3 fps is stuck within seconds, though each frame looks like a stall', () => {
+  const s = AR.create();
+  const { t } = until(s, 30, () => 0.5);
+  assert.ok(t !== null && t <= 6, `stuck at ${t}`);
+  AR.relieve(s);
+  assert.equal(AR.stuck(s), false);
+});
+
+test('one long pause (a hidden tab, a teleport) is never a slow machine', () => {
+  const s = AR.create();
+  assert.equal(until(s, 60, (p, i) => (i % 200 === 0 ? 8 : i % 50 === 0 ? 0.6 : HZ60)).t, null);
+});

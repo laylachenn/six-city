@@ -11,18 +11,22 @@
 //   in a row, up to 5 minutes)
 // · stalls over 0.25 s (loading, teleports, a hidden tab) are ignored, and it doesn't lower for 5 s after one, while the area streams in
 // · stuck(s): still over 5% missed for 6 s with nothing left for resolution to do (at MIN, or held off because lowering didn't help).
+//   Also stuck after a run of very slow frames (0.25-5 s each, 10 or more in a row and 5 s in all), which otherwise pass for stalls.
 //   The game then lowers the graphics quality preset (shadows, ambient occlusion, post-processing) and calls relieve(s)
 
 export const REF_MAX = 1 / 50, MIN = 0.6, WINDOW = 0.75, BAD = 0.05, GOOD = 0.02, DOWN = 0.15, UP = 0.1;
 
 export function create() {
-  return { t: 0, w: 0, n: 0, miss: 0, wmin: Infinity, ref: 0, badN: 0, goodN: 0, last: -1e9, holdUp: 0, ceil: Infinity, ceilUntil: 0, noDown: 0, check: null, quiet: 0, lock: 0, stuckN: 0, stuckHold: 0 };
+  return { t: 0, w: 0, n: 0, miss: 0, wmin: Infinity, ref: 0, badN: 0, goodN: 0, last: -1e9, holdUp: 0, ceil: Infinity, ceilUntil: 0, noDown: 0, check: null, quiet: 0, lock: 0, stuckN: 0, stuckHold: 0, slowN: 0, slowT: 0 };
 }
 
 const snap = v => Math.round(v * 20) / 20;
 
 // one frame of `dt` seconds at pixel ratio `pr` (the most the current quality setting allows is `cap`). Returns the pixel ratio to use.
 export function step(s, dt, pr, cap) {
+  // a run of very slow frames (0.25-5 s each, 10 or more in a row, 5 s in all) is a slow machine rather than a stall: stuck straight away
+  if (dt > 0.25 && dt <= 5) { s.slowN++; s.slowT += dt; if (s.slowN >= 10 && s.slowT >= 5) s.stuckN = STUCK; }
+  else { s.slowN = 0; s.slowT = 0; }
   if (!(dt > 0) || dt > 0.25) { s.w = 0; s.n = 0; s.miss = 0; s.wmin = Infinity; s.badN = 0; s.quiet = s.t + 5; return Math.min(pr, cap); }
   s.t += dt; s.w += dt; s.n++; if (dt < s.wmin) s.wmin = dt;
   const late = s.ref && dt > s.ref * 1.5;if (late) s.miss++;
@@ -63,6 +67,6 @@ export const stuck = s => s.stuckN >= STUCK;
 // after the game lowers its quality preset: start fresh, let resolution climb back as room appears, and give the new
 // preset 20 s before it can be judged stuck again
 export function relieve(s) {
-  s.stuckN = 0; s.badN = 0; s.goodN = 0; s.check = null; s.lock = 0; s.noDown = 0; s.ceil = Infinity; s.holdUp = 0;
+  s.stuckN = 0; s.slowN = 0; s.slowT = 0; s.badN = 0; s.goodN = 0; s.check = null; s.lock = 0; s.noDown = 0; s.ceil = Infinity; s.holdUp = 0;
   s.quiet = s.t + 5; s.stuckHold = s.t + 20;
 }
