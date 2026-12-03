@@ -2,7 +2,7 @@
 import './11-missions.js';
 import * as THREE from 'three';
 import { __gs, __late, later } from './shared.js';
-import { $, TEST, atan2, camera, clamp, cos, groundH, hypot, max, min, rpick, scene, sin, wrap } from './01-core.js';
+import { $, TEST, abs, atan2, camera, clamp, cos, groundH, hypot, max, min, rpick, scene, sin, wrap } from './01-core.js';
 import { dome } from './02-sky.js';
 import { nearestEdge, solidAt, walkable } from './04-world.js';
 import { LM, curbSpot, streamTick } from './05-landmarks.js';
@@ -41,7 +41,7 @@ MISSIONS.push(
     ST.car('Get a car'),
     done(ST.go(PLACES.hideout,14,'Check on the hideout in East Bayfront',{car:true}),'IT\'S A SETUP'),
     ST.escape(3,'Lose the cops'),
-    ST.go(PLACES.stlawrence,6,'Find Dez at St. Lawrence Market (on foot)',{foot:true})]},
+    ST.go(PLACES.stlawrence,6,'Find Dez at St. Lawrence Market (on foot)',{foot:true,meet:'D'})]},
   {id:'f2',giver:'D',after:'f1',title:'Paper Trail',area:'Downtown',pay:25000,
     desc:'Marcus Vale is driving his ledger out of the city in a black SUV. Wreck it, take the ledger, lose the cops and get it to a reporter at Old City Hall.',steps:[
     ST.car('Get a fast car'),
@@ -96,7 +96,7 @@ MISSIONS.push(
     desc:'Vale is out on bail and has paid the Gardiner Boys to scare Rosie\'s neighbours into selling before Friday\'s vote. Run them out of the Market.',steps:[
     ST.go(PLACES.kensington,40,'Get back to Kensington Market'),
     done(fightStep('market',PLACES.kensington,'Run the Gardiner Boys out of the Market'),'THE MARKET IS SAFE'),
-    ST.go(PLACES.kensington,6,'Check in with Rosie at her shop (on foot)',{foot:true})]},
+    ST.go(PLACES.kensington,6,'Check in with Rosie at her shop (on foot)',{foot:true,meet:'R'})]},
   {id:'s2',giver:'D',after:'s1',title:'Flight Plan',area:'The Lucky Six',pay:15000,
     desc:'Vale\'s lawyer is at the Lucky Six with his travel papers in her bag. Catch her car when she leaves, take the papers and get them to Dez.',steps:[
     ST.car('Get a fast car'),
@@ -104,7 +104,7 @@ MISSIONS.push(
     ST.chase(()=>spawnFlee(1,0xc9ced6,15.5,90,'silver coupe'),'Stop the lawyer\'s silver coupe'),
     done(ST.grab('Get out and grab the papers'),'GOT THE FLIGHT PLAN'),
     ST.car('Get in a car'),ST.escape(3,'Lose the cops'),
-    ST.go(PLACES.stlawrence,6,'Bring the papers to Dez at St. Lawrence Market (on foot)',{foot:true})]},
+    ST.go(PLACES.stlawrence,6,'Bring the papers to Dez at St. Lawrence Market (on foot)',{foot:true,meet:'D'})]},
   {id:'s3',giver:'H',after:'s2',heist:true,title:'Wheels Up',area:'Billy Bishop Airport',pay:50000,
     desc:'Vale\'s private jet leaves the Island tonight, the night before his trial. The tunnel is watched, so cross by water, get through his security and keep him on the ground until the police land.',steps:[
     boatStep('Take a boat from the Harbourfront — the airport tunnel is watched'),
@@ -166,9 +166,12 @@ function giverSpot(g){if(!g.spot){const r=nearestEdge(g.at[0],g.at[1],60);let tx
 function stepGivers(){
   if(G.frame%15)return;
   for(const k in GIVERS){const g=GIVERS[k],d=hypot(__gs.FX-g.at[0],__gs.FZ-g.at[1]),p=g.ped;
-    const want=(!__gs.IN||__gs.IN.real)&&d<90&&(!!nextFor(k)||(!!MS&&MS.def.giver===k));
+    const step=MS&&MS.def.steps[MS.i],want=(!__gs.IN||__gs.IN.real)&&d<90&&(!!nextFor(k)||(!!MS&&(MS.def.giver===k||(step&&step.meet===k))));
     if(p&&(!want||p.state==='dead'||p.state==='down'||!p.actor)){releasePed(p);g.ped=null;continue;}
-    if(want&&!p&&d>18){const s=giverSpot(g),q=castPed(k,s.x,s.z,s.th);if(q){q.actor.look=player;q.giverKey=k;g.ped=q;}}}}
+    // they don't pop in where you can see it, but someone who arrives right on the spot (a teleport) still finds them
+    if(want&&!p){const s=giverSpot(g);if(d>18||!onScreen(s.x,s.z)){const q=castPed(k,s.x,s.z,s.th);if(q){q.actor.look=player;q.giverKey=k;g.ped=q;}}}}}
+const _gv=new THREE.Vector3();
+function onScreen(x,z){_gv.set(x,groundH(x,z)+1,z).project(camera);return _gv.z<1&&abs(_gv.x)<1.1&&abs(_gv.y)<1.1;}
 const GIVER_IDLE={
   R:['Don\'t touch the mannequins. One of them bites.','Vale\'s guy came by again. I hid in the change room.','You hungry? The patty place two doors down is open late.'],
   D:['Try the aged gouda. On the house. Nothing else is on the house.','I hear things. Mostly about cheese. Sometimes not.','Rosie vouches for you. Don\'t make her a liar.'],

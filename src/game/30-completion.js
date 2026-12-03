@@ -1,7 +1,7 @@
 // Six City — 100% and achievements. One of the game's modules; they load in numbered order (src/game/index.js).
 import './29-afterstory.js';
 import { __gs, __late, later } from './shared.js';
-import { $, TEST } from './01-core.js';
+import { $, TEST, max } from './01-core.js';
 import { G } from './08-input.js';
 import { MISSIONS, SAVE } from './11-missions.js';
 import { BIZ, HOUSES } from './13-homes.js';
@@ -27,8 +27,12 @@ function snap(){const m=MISSIONS.filter(q=>!q.heist&&!q.prep),h=MISSIONS.filter(
 // --- toasts: one at a time, a few seconds each
 const Q=[];let showT=0;
 function toast(html){Q.push(html);}
-function stepToast(dt){if(showT>0){showT-=dt;if(showT<=0)achEl.classList.remove('on');return;}
-  if(!Q.length||G.photo||__late.CUT)return;achEl.innerHTML=Q.shift();achEl.classList.add('on');showT=4.5;__late.thud?.(.18);}
+// the toast drops in under the job banner and the GPS directions, whichever are showing, instead of over them
+const topBanners=[$('job'),$('gps')];let placeT=0;
+function placeToast(){let y=16;for(const el of topBanners){if(!el||!el.textContent||el.offsetParent===null)continue;const r=el.getBoundingClientRect();if(r.height)y=max(y,r.bottom);}
+  const t=(y+10|0)+'px';if(achEl.style.top!==t)achEl.style.top=t;}
+function stepToast(dt){if(showT>0){showT-=dt;if((placeT-=dt)<=0){placeT=.25;placeToast();}if(showT<=0)achEl.classList.remove('on');return;}
+  if(!Q.length||G.photo||__late.CUT)return;achEl.innerHTML=Q.shift();placeToast();placeT=.25;achEl.classList.add('on');showT=4.5;__late.thud?.(.18);}
 
 let tick=0;
 function stepComp(dt){stepToast(dt);
@@ -52,5 +56,5 @@ function compHTML(){const s=snap(),pct=CP.percent(s),sh=CP.sheet(s),n=sh.reduce(
     +sh.map(c=>`<div class="cp-cat">${c.icon} ${esc(c.name)}<span>${c.done}/${c.rows.length}</span></div>`
       +c.rows.map(r=>`<div class="cp-row${r.done?' y':''}"><i>${r.done?'✓':''}</i><span>${esc(r.name)}<small>${esc(r.desc)}</small>${r.done||r.need<=1?'':`<u><b style="width:${r.frac*100|0}%"></b></u>`}</span><em>${esc(CP.label(r))}</em></div>`).join('')).join('');}
 
-if(TEST){window.__comp=()=>({pct:CP.percent(snap()),snap:snap(),ach:SAVE.ach});window.__compTick=()=>{tick=0;stepComp(0);return SAVE.ach;};}
+if(TEST){window.__comp=()=>({pct:CP.percent(snap()),snap:snap(),ach:SAVE.ach});window.__toast=h=>toast(h);window.__compTick=()=>{tick=0;stepComp(0);return SAVE.ach;};}
 export { compHTML, stepComp };

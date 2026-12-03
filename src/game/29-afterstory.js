@@ -63,7 +63,7 @@ const BUILD={
   envelope(t){return{area:'Downtown',desc:'A courier is driving an envelope of Dez\'s money to the wrong people. Stop the silver coupe, take the envelope and bring it to the Market.',steps:[
       ST.car('Get a fast car'),ST.chase(()=>spawnFlee(1,0xc9ced6,15+3*t,70+40*t,'silver coupe'),'Run the silver coupe off the road'),
       done(ST.grab('Get out and grab the envelope'),'GOT THE ENVELOPE'),ST.car('Get in a car'),ST.escape(1+round(t),'Lose the cops'),
-      ST.go(PLACES.stlawrence,6,'Bring it to Dez at St. Lawrence Market (on foot)',{foot:true})]};},
+      ST.go(PLACES.stlawrence,6,'Bring it to Dez at St. Lawrence Market (on foot)',{foot:true,meet:'D'})]};},
   cruiser(t){const P=roadPt(200,600),g=rpick(GARAGES);
     return{area:where(P),desc:`Dez's sergeant needs a cruiser to go missing for a few days. There's one parked in ${where(P)}.`,steps:[
       ST.steal(parkedCar(P,0,0x2a2e34,{copCar:1}),`Steal the police cruiser parked in ${where(P)}`,{heat:2}),

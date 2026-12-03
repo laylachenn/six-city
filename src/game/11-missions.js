@@ -41,7 +41,7 @@ function routeThrough(stops){ // checkpoints along real streets between the give
 const ST={
   car:(text)=>({text:()=>text,tick:()=>!!G.car&&!G.car.T.tram}),
   foot:(text)=>({text:()=>text,tick:()=>!G.car}),
-  go:(pt,r,text,o={})=>({text:()=>text,init(M){if(o.time)M.timer=o.time;},target:()=>pt,needCar:!!o.useCar,
+  go:(pt,r,text,o={})=>({text:()=>text,init(M){if(o.time)M.timer=o.time;},target:()=>pt,needCar:!!o.useCar,meet:o.meet,
     tick(M){if(o.useCar&&G.car!==M.refs.car)return false;if(o.car&&!G.car)return false;if(o.foot&&G.car)return false;return hypot(__gs.FX-pt[0],__gs.FZ-pt[1])<r;}}),
   steal:(spawn,text,o={})=>({text:()=>text,init(M){M.refs.car=spawn();if(o.time)M.timer=o.time;},target:M=>[M.refs.car.x,M.refs.car.z],
     tick(M){const c=M.refs.car;if(c.hp<=0)return 'fail:The car was wrecked';if(G.car===c){if(o.heat)G.heat=max(G.heat,o.heat+.2);return true;}return false;}}),
