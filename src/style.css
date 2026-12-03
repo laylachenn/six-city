@@ -267,7 +267,7 @@ body.menu #hud{opacity:0}
 #ttcride .tr-s{font-family:"Bebas Neue",Inter,sans-serif;font-size:64px;letter-spacing:3px}#ttcride .tr-x{display:inline-block;margin-top:6px;background:#fff;color:#111;border-radius:8px;padding:3px 10px;font:800 12px Inter,sans-serif}
 /* achievements toast and the 100% phone app */
 #ach{position:fixed;left:50%;top:84px;z-index:56;min-width:260px;max-width:420px;padding:11px 16px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(40,30,6,.92),rgba(14,14,22,.92));
-  box-shadow:0 0 0 1.5px #ffd23f,0 10px 30px rgba(0,0,0,.4);color:#fff;font:500 12.5px Inter,sans-serif;line-height:1.35;transform:translate(-50%,-260%);transition:transform .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
+  box-shadow:0 0 0 1.5px #ffd23f,0 10px 30px rgba(0,0,0,.4);color:#fff;font:500 12.5px Inter,sans-serif;line-height:1.35;transform:translate(-50%,calc(-100% - 100px));transition:transform .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
 #ach.on{transform:translate(-50%,0)}#ach b{display:block;font:800 15px Inter,sans-serif;color:#ffd23f;margin-bottom:2px}#ach span{opacity:.9}
 body.photo #ach,body:has(#board[style*="block"]) #ach,body:has(#bigmap[style*="block"]) #ach{display:none}
 .cp-top{background:rgba(0,0,0,.3);border-radius:14px;padding:10px 12px;margin-bottom:10px}.cp-top b{font:900 34px Inter,sans-serif;color:#ffd23f;margin-right:8px}.cp-top span{opacity:.75;font-size:11px}
