@@ -252,7 +252,7 @@ function syncHarbour(){
   if(HB.carousel)HB.carousel.rotation.y=HB.t*.5;
   if(HB.lamp)HB.lamp.material.emissiveIntensity=night>.05?3*night:0;
 }
-if(TEST){window.__HB=()=>({boats:BOATS.map(b=>({n:b.T.name,x:b.x|0,z:b.z|0,m:b.mode,th:+b.th.toFixed(2),hits:hullHits(b.x,b.z,b.th,b.T),v:+hypot(b.vx,b.vz).toFixed(1),thr:b.thr})),ferries:HB.F.map(F=>({name:F.r.name,len:F.r.len|0,A:F.r.a.map(v=>v|0),B:F.r.b.map(v=>v|0),gA:[F.gate.A.x|0,F.gate.A.z|0],gB:[F.gate.B.x|0,F.gate.B.z|0],
+if(TEST){window.__hb=HB;window.__HB=()=>({boats:BOATS.map(b=>({n:b.T.name,x:b.x|0,z:b.z|0,m:b.mode,th:+b.th.toFixed(2),hits:hullHits(b.x,b.z,b.th,b.T),v:+hypot(b.vx,b.vz).toFixed(1),thr:b.thr})),ferries:HB.F.map(F=>({name:F.r.name,len:F.r.len|0,A:F.r.a.map(v=>v|0),B:F.r.b.map(v=>v|0),gA:[F.gate.A.x|0,F.gate.A.z|0],gB:[F.gate.B.x|0,F.gate.B.z|0],
     clear:(()=>{let bad=0;for(let s=0;s<=F.r.len;s+=4){const u=s/F.r.len,x=F.r.a[0]+(F.r.b[0]-F.r.a[0])*u,z=F.r.a[1]+(F.r.b[1]-F.r.a[1])*u;for(const o of[-5,0,5])if(!onWater(x+cos(F.r.th)*o,z-sin(F.r.th)*o))bad++;}return bad;})(),f:F.f.phase})),
     light:HB.light,fair:HB.fair,visit:HB.visit.length,ride:!!G.ride,car:G.car&&G.car.T.name,cop:HB.cop&&HB.cop.mode,t:HB.t|0});
   window.__boat=i=>{const b=BOATS[i];player.x=b.x;player.z=b.z;boardBoat(b);return b.T.name;};

@@ -462,6 +462,7 @@ const SCENES={
     ['Y','Define legally.'],
     {card:['THE END','Six City','The city is still yours. Every job can be replayed from the board (J).'],solid:true,dur:6.5}]},
 };
+if(TEST){window.__scenes=()=>Object.keys(SCENES);window.__endCut=endCut;}
 if(TEST){window.__cut=id=>playCut(id);window.__CUT=()=>CUT&&{id:CUT.id,i:CUT.i,line:cutTxt.textContent,cam:camera.position.toArray().map(v=>+v.toFixed(1))};window.__cutNext=()=>cutNext();window.__story=()=>storyObjective();window.__jet=()=>({jet:!!JET,vale:VALE&&{x:VALE.x|0,z:VALE.z|0,state:VALE.state}});}
 
 export { CUT, giverChat, releasePed, stepCut, stepCutPend, stepGivers };

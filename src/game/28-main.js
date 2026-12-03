@@ -117,6 +117,7 @@ if(TEST){G.running=true;menuShow(false);const m=location.search.match(/time=([\d
   const zm=location.search.match(/zoom=([\d.]+)/);if(zm){__gs.zoomOv=__gs.camDist=+zm[1];__gs.camPitch=.08;player.th=-PI/2;for(let k=1;k<6;k++){const q=peds[k];q.x=player.x-.4+(k%2)*1.1;q.z=player.z+(k-3)*1.05+(k>2?.6:-.6);q.tx=q.x-30;q.tz=q.z;q.th=-PI/2;q.hair=k%5;}}
   if(location.search.includes('run')){K.KeyA=true;K.ShiftLeft=true;}
   const sm=location.search.match(/sim=(\d+)/);if(sm){for(let k=0;k<+sm[1];k++){if(k===+sm[1]-90)K.KeyA=true;update(1/60);}K.KeyA=false;const c=G.car;console.log('SIM',JSON.stringify({car:c&&[c.x|0,c.z|0,c.speed.toFixed(1),c.hp|0],cars:cars.length,traffic:cars.filter(c=>c.mode==='traffic').length,heat:G.heat,job:G.job,player:[player.x|0,player.z|0]}));}}
+if(TEST)window.__toggleCar=toggleCar;
 if(TEST){window.__arm=ARM;window.__sel=selectWeapon;window.__fireW=()=>{ARM.cd=0;fireWeapon();};window.__char=openChar;window.__peds=peds;window.__tele=teleportTo;window.__step=n=>{for(let k=0;k<n;k++)update(1/60);};}
 window.__G=G;window.__cars=cars;window.__peds=peds;window.__K=K;
 if(TEST){window.__R=renderer;window.__S=scene;window.__cam=camera;window.__info=()=>{renderer.info.autoReset=false;renderer.info.reset();renderFrame();renderer.info.autoReset=true;return JSON.stringify({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures});};}
