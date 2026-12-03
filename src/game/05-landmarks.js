@@ -5,9 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { __gs, __late, later } from './shared.js';
 import * as CU from '../custody.js';
 import { ATM, C3, EDGES, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
@@ -674,28 +673,58 @@ const composer=new EffectComposer(renderer);const renderPass=new RenderPass(scen
 // ambient occlusion (N8AO): soft contact shadows where walls meet the street, under awnings, between buildings — High quality only
 let aoPass=null;if(N8AOPass){aoPass=new N8AOPass(scene,camera,innerWidth,innerHeight);Object.assign(aoPass.configuration,{aoRadius:3.2,distanceFalloff:1.2,intensity:2.2,halfRes:true,aoSamples:12,denoiseSamples:8,denoiseRadius:10,gammaCorrection:false,screenSpaceRadius:false,transparencyAware:false}); // transparencyAware re-renders the whole city: ~7 ms for no visible gain here
   aoPass.setQualityMode&&aoPass.setQualityMode('Performance');aoPass.configuration.halfRes=true;aoPass.configuration.transparencyAware=false;composer.insertPass(aoPass,1);renderPass.enabled=false;} // N8AO draws the scene itself
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.4,.55,1.4);composer.addPass(bloom);
-// sun shafts: march from each pixel toward the sun through the depth buffer; open sky along the way scatters light into haze (only with AO, which owns the depth)
-const shafts=new ShaderPass({uniforms:{tDiffuse:{value:null},tDepth:{value:null},uSun:{value:new THREE.Vector2(.5,.5)},uStr:{value:0},uCol:{value:new THREE.Color()},uAsp:{value:1}},
-  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D tDiffuse,tDepth;uniform vec2 uSun;uniform float uStr,uAsp;uniform vec3 uCol;varying vec2 vUv;
-    void main(){vec4 c=texture2D(tDiffuse,vUv);if(uStr<.001){gl_FragColor=c;return;}
-      vec2 dl=(vUv-uSun)/40.*.85;vec2 uv=vUv-dl*fract(sin(dot(vUv,vec2(12.9898,78.233)))*43758.5453);float dec=1.,acc=0.;
+// Bloom, sun shafts, tone mapping and the colour grade: two passes after the scene, not the five they were. On Apple GPUs (Metal
+// through ANGLE) a frame that draws into more than a few render targets pays a flat ~5 ms once (npm run perf -- --passes;
+// two empty extra clears cost the same as all of three's bloom), so three's bloom (13 targets), the shafts, the output pass and the
+// grade, one pass each, put every night frame over. Now:
+//  · bloom: one draw of the bright parts into a half-size target, whose mipmaps the GPU makes; the glow is those mip levels added up
+//  · finish: one pass adds the glow and the shafts, tone maps (three's OutputPass) and grades
+class BrightPass extends Pass{
+  constructor(){super();this.needsSwap=false;this.threshold=1.5;this.strength=.22;
+    this.rt=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false});
+    this.mat=new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:null},uTh:{value:1}},depthTest:false,depthWrite:false,
+      vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      // three's LuminosityHighPassShader: the parts brighter than the threshold, with that mask in alpha
+      fragmentShader:`uniform sampler2D tDiffuse;uniform float uTh;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float a=smoothstep(uTh,uTh+.01,dot(c.rgb,vec3(.299,.587,.114)));gl_FragColor=vec4(c.rgb*a,a);}`});
+    this.q=new FullScreenQuad(this.mat);}
+  setSize(w,h){this.rt.setSize(max(1,round(w/2)),max(1,round(h/2)));}
+  render(r,write,read){this.mat.uniforms.tDiffuse.value=read.texture;this.mat.uniforms.uTh.value=this.threshold;r.setRenderTarget(this.rt);this.q.render(r);}
+}
+const bloom=new BrightPass();composer.addPass(bloom);
+const finishPass=new OutputPass(),FU=finishPass.uniforms;
+Object.assign(FU,{tDepth:{value:null},uSun:{value:new THREE.Vector2(.5,.5)},uStr:{value:0},uCol:{value:new THREE.Color()},uAsp:{value:1},
+  tBloom:{value:bloom.rt.texture},uBloom:{value:0},uBT:{value:new THREE.Vector2(1,1)},uT:{value:0}});
+finishPass.material.fragmentShader=finishPass.material.fragmentShader
+  .replace('uniform sampler2D tDiffuse;',`uniform sampler2D tDiffuse,tDepth,tBloom;uniform vec2 uSun,uBT;uniform float uStr,uAsp,uBloom,uT;uniform vec3 uCol;
+    // one mip level of the glow, softened by four taps 1.5 texels out; the bias picks the level (the half-size target sits one level up)
+    vec4 lv(vec2 p,float L){vec2 o=uBT*exp2(L)*1.5;float b=L+1.;return .25*(texture2D(tBloom,p+o,b)+texture2D(tBloom,p-o,b)+texture2D(tBloom,p+vec2(o.x,-o.y),b)+texture2D(tBloom,p+vec2(-o.x,o.y),b));}`)
+  .replace('gl_FragColor = texture2D( tDiffuse, vUv );',`vec4 c=texture2D(tDiffuse,vUv);
+    // bloom: levels 0-6 (the fine levels keep small halos round lamps and signals; 6 stands in for the wide spread of three's big blurs), weighted like three's (lerpBloomFactor at radius .55), added the way its additive blend did (rgb · alpha), but
+    // with a floor on alpha: averaged down, a lamp's few pixels would lose their halo, which three's wide blurs kept
+    if(uBloom>0.){vec4 b=uBloom*(.56*lv(vUv,0.)+.56*lv(vUv,1.)+.56*lv(vUv,2.)+.58*lv(vUv,3.)+.6*lv(vUv,4.)+.62*lv(vUv,5.)+.64*lv(vUv,6.));c.rgb+=b.rgb*max(b.a,.6*uBloom);}
+    // sun shafts: march from each pixel toward the sun through the depth buffer; open sky along the way scatters light into haze
+    if(uStr>=.001){vec2 dl=(vUv-uSun)/40.*.85;vec2 uv=vUv-dl*fract(sin(dot(vUv,vec2(12.9898,78.233)))*43758.5453);float dec=1.,acc=0.;
       for(int i=0;i<40;i++){uv-=dl;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)break;float sky=step(.99995,texture2D(tDepth,uv).r);vec2 q=(uv-uSun)*vec2(uAsp,1.);acc+=sky*exp(-dot(q,q)*9.)*dec;dec*=.97;}
-      c.rgb+=uCol*acc/40.*uStr;gl_FragColor=c;}`});
-composer.addPass(shafts);
+      c.rgb+=uCol*acc/40.*uStr;}
+    gl_FragColor=c;`)
+  .replace(/(#endif\s*)}\s*$/,`$1
+    // colour grade (display space): film grain, a touch more saturation and contrast, cool shadows and warm highlights, vignette
+    {vec3 col=gl_FragColor.rgb;float l=dot(col,vec3(.299,.587,.114));
+    col+=(fract(sin(dot(vUv*vec2(1.7,1.3)+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.022*(1.2-l);
+    col=mix(vec3(l),col,1.1);col=(col-.5)*1.05+.5;col+=vec3(-.012,.003,.02)*(1.-l)+vec3(.018,.006,-.014)*l;vec2 d=vUv-.5;col*=1.-.32*dot(d,d)*1.8;gl_FragColor=vec4(clamp(col,0.,1.),gl_FragColor.a);}
+  }`);
+{const fr=finishPass.render.bind(finishPass);finishPass.render=(r,w,rd,dt,m)=>{FU.uBloom.value=bloom.enabled?bloom.strength:0;
+  FU.uBT.value.set(1/bloom.rt.width,1/bloom.rt.height);fr(r,w,rd,dt,m);};}
+composer.addPass(finishPass);
+// the sun shafts' and the grade's settings live in the finish pass
+const shafts={uniforms:FU},grade={uniforms:FU};
 const _sv=new THREE.Vector3(),_cf=new THREE.Vector3();
 function stepShafts(){const d=aoPass&&aoPass.enabled&&aoPass.beautyRenderTarget&&aoPass.beautyRenderTarget.depthTexture,sd=skyU.uSunDir.value;
   camera.getWorldDirection(_cf);const facing=smooth(-.1,.6,_cf.dot(sd)),k=(1-night)*smooth(-.02,.08,sinE)*(1-WX.ovc*.9)*facing*(__gs.IN?0:1);
   shafts.uniforms.uStr.value=d?k*(.5+(1-ATM.B[2])*.6):0;if(!d||k<.001)return;shafts.uniforms.tDepth.value=d;
   _sv.copy(sd).multiplyScalar(1000).add(camera.position).project(camera);shafts.uniforms.uSun.value.set(_sv.x*.5+.5,_sv.y*.5+.5);shafts.uniforms.uAsp.value=camera.aspect;
   shafts.uniforms.uCol.value.copy(skyU.uSun.value).multiplyScalar(.9);}
-composer.addPass(new OutputPass());
-const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0}},
-  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D tDiffuse;uniform float uT;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));
-    col+=(fract(sin(dot(vUv*vec2(1.7,1.3)+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.022*(1.2-l);
-    col=mix(vec3(l),col,1.1);col=(col-.5)*1.05+.5;col+=vec3(-.012,.003,.02)*(1.-l)+vec3(.018,.006,-.014)*l;vec2 d=vUv-.5;col*=1.-.32*dot(d,d)*1.8;gl_FragColor=vec4(clamp(col,0.,1.),c.a);}`});composer.addPass(grade);
+
 addEventListener('resize',()=>composer.setSize(innerWidth,innerHeight));
 function setPR(v){renderer.setPixelRatio(v);composer.setPixelRatio(v);}
 // compile every material ahead of the first frame, off the main thread where the browser can. Materials are compiled for whatever

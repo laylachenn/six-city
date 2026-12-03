@@ -144,20 +144,16 @@ if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
       else{__gs.holdRender=false;out.sort((a,b)=>a-b);res(out.length?{p50:out[out.length>>1],p90:out[Math.floor(out.length*.9)]}:null);}};
     requestAnimationFrame(f);});},
   // GPU time per pass (npm run perf -- --passes): the whole frame is timed, then timed again with one pass left out, and the
-  // difference is that pass's cost. Timing each pass with its own query reads wrong on tile-based GPUs (Apple), which defer work
+  // difference is that pass's cost (sun shafts, tone mapping and the grade are one finish pass, in 'scene and the rest'). Timing each pass with its own query reads wrong on tile-based GPUs (Apple), which defer work
   // across the frame. Shadows: the shadow map isn't redrawn; ambient occlusion: the plain scene pass draws in place of N8AO.
   // Medians in ms, each mode n frames.
   gpuPasses(n){return new Promise(res=>{const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');if(!ext){res(null);return;}
-    const outP=composer.passes.find(p=>p.constructor.name==='OutputPass'),gradeP=composer.passes.find(p=>p!==shafts&&p.uniforms&&p.uniforms.uT);
-    const ao=aoPass&&aoPass.enabled,on=p=>p&&p.enabled;
+    const ao=aoPass&&aoPass.enabled;
     const M=[['all',()=>{}],['shadow map',()=>{renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;}]];
     if(ao)M.push(['ambient occlusion (N8AO)',()=>{aoPass.enabled=false;renderPass.enabled=true;}]);
-    if(on(bloom))M.push(['bloom',()=>{bloom.enabled=false;}]);
-    if(on(shafts))M.push(['light shafts',()=>{shafts.enabled=false;}]);
-    if(on(gradeP))M.push(['colour grade',()=>{gradeP.enabled=false;}]);
-    if(on(outP))M.push(['output (tone map)',()=>{outP.enabled=false;}]);
+    if(bloom.enabled)M.push(['bloom',()=>{bloom.enabled=false;}]);
     // renderFrame re-enables bloom by time of day, so modes are applied around composer.render rather than through it
-    const restore=()=>{renderer.shadowMap.autoUpdate=true;if(ao){aoPass.enabled=true;renderPass.enabled=false;}if(outP)outP.enabled=true;if(gradeP)gradeP.enabled=true;shafts.enabled=true;};
+    const restore=()=>{renderer.shadowMap.autoUpdate=true;if(ao){aoPass.enabled=true;renderPass.enabled=false;}};
     const cr=composer.render.bind(composer),times={},pend=[];let k=0,cur=null;
     composer.render=(...a)=>{const bl=bloom.enabled;M[cur][1]();const Q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,Q);cr(...a);gl.endQuery(ext.TIME_ELAPSED_EXT);pend.push([M[cur][0],Q]);restore();bloom.enabled=bl;};
     __gs.holdRender=true;
