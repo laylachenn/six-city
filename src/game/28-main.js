@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMat, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
-import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, poolMesh, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
+import { PROPS, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
@@ -81,7 +81,7 @@ function update(dt){
   __gs.envTimer+=dt;if(__gs.envTimer>3){__gs.envTimer=0;updateEnv();}
   sun.target.position.set(camT.x,0,camT.z);sun.position.copy(skyU.uSunDir.value).multiplyScalar(700).add(sun.target.position);
   updateWorldLights(dt);stepInteriors(dt);doorHint();stepGuards(dt);stepCrowd(dt);
-  bulbMat.emissiveIntensity=night*4;poolMat.opacity=night*.5;poolMesh.visible=night>.03;
+  bulbMat.emissiveIntensity=night*4;poolMat.opacity=night*.5;poolMat.visible=night>.03;
   carLit.value.set(.7+night*6,.5+night*3.5);beamMat.opacity=night*.6;
   if(pc&&night>.05){const fx=sin(pc.th),fz=cos(pc.th);spot.intensity=night*140;spot.position.set(pc.x+fx*1.8,pc.y+.9,pc.z+fz*1.8);spot.target.position.set(pc.x+fx*24,0,pc.z+fz*24);}
   else spot.intensity=0;

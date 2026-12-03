@@ -538,7 +538,7 @@ for(const e of EDGES){
   for(const sd of[1,-1]){let alt=(e.a*7+(sd>0?1:0))%2;
     for(let s=s0+rr(0,6);s<s1;s+=rr(9,15)){if(R()<.32)continue;edgePt(e,s,_lp);const off=(e.hw+1.4)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;TREES.push({x,z,s:rr(.8,1.15)});addCircle(x,z,.3);}
     for(let s=s0+(alt?16:0);s<s1;s+=34){edgePt(e,s,_lp);const off=(e.hw+.6)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
-      const dx=_lp.tz*sd,dz=-_lp.tx*sd,ry=atan2(dx,dz);lampItems.push({x,z,m:mat4(x,0,z,ry)});bulbM.push({x,z,m:mat4(x+dx*2.1,7.28,z+dz*2.1,ry)});poolM.push(mat4(x+dx*2.1,.05,z+dz*2.1,0,20,1,20));addCircle(x,z,.2);}
+      const dx=_lp.tz*sd,dz=-_lp.tx*sd,ry=atan2(dx,dz);lampItems.push({x,z,m:mat4(x,0,z,ry)});bulbM.push({x,z,m:mat4(x+dx*2.1,7.28,z+dz*2.1,ry)});poolM.push({x,z,m:mat4(x+dx*2.1,.05,z+dz*2.1,0,20,1,20)});addCircle(x,z,.2);}
     for(let s=s0+rr(10,60);s<s1;s+=rr(90,140)){edgePt(e,s,_lp);const off=(e.hw+.9)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
       if(R()<.5){hydM.push({x,z,m:mat4(x,0,z,R()*6)});addCircle(x,z,.2);}else{binM.push({x,z,m:mat4(x,0,z,R()*6)});addCircle(x,z,.3);}}
   }
@@ -602,7 +602,9 @@ chunkedInstanced(...prop('fire_hydrant',mergeGeometries([new THREE.CylinderGeome
 const bulbMat=new THREE.MeshStandardMaterial({color:0x222222,emissive:0xffd9a0,emissiveIntensity:0});
 chunkedInstanced(new THREE.BoxGeometry(.3,.1,.6),bulbMat,bulbM,false,700);
 const poolMat=new THREE.MeshBasicMaterial({map:radialTexture([[0,'rgba(255,205,140,1)'],[.35,'rgba(255,190,120,.45)'],[1,'rgba(255,180,100,0)']]),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
-const poolMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),poolMat,max(1,poolM.length));poolMesh.count=poolM.length;poolM.forEach((m,k)=>poolMesh.setMatrixAt(k,m));poolMesh.visible=false;poolMesh.renderOrder=60;scene.add(poolMesh);
+// light pools under the street lamps, in chunks drawn within 700 m like the bulbs (one city-wide mesh was 115k triangles, never culled);
+// poolMat.visible switches them all on at dusk
+poolMat.visible=false;chunkedInstanced(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),poolMat,poolM,false,700,0,im=>{im.renderOrder=60;});
 // traffic signals + Toronto street-name blades
 const sigMats=[new THREE.MeshBasicMaterial(),new THREE.MeshBasicMaterial()];
 const SIGCOL=[C3(1.6,.06,.05),C3(1.6,1,.05),C3(.1,1.5,.35)];
@@ -717,4 +719,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, poolMesh, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };

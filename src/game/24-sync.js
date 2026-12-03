@@ -11,10 +11,15 @@ later({_e2:()=>_e2,_m2:()=>_m2,_m3:()=>_m3,camT:()=>camT}); // for earlier modul
 
 /* ============================== per-frame sync ============================== */
 const _m2=new THREE.Matrix4(),_m3=new THREE.Matrix4(),_e2=new THREE.Euler();
+// One bounding sphere around every car, shared by all the car meshes, so they're culled as a whole when none can be seen
+// (inside an interior, which sits far from the streets, they were still drawn: ~290k triangles in the casino)
+const CAR_SPHERE=new THREE.Sphere(),CAR_IMS=[...CT.flatMap(T=>[T.body,T.ghost,T.mir,T.chr,T.drk]),tyreIM,tyreGhost,rimIM,calIM,beams].filter(Boolean);
+for(const im of CAR_IMS){im.boundingSphere=CAR_SPHERE;im.frustumCulled=true;}
 function syncCars(){
-  const cnt=CT.map(()=>0);let wn=0,bn=0,cb=0;
+  const cnt=CT.map(()=>0);let wn=0,bn=0,cb=0,x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
   for(const c of cars){
     const T=c.T,k=cnt[c.ti]++;
+    if(c.x<x0)x0=c.x;if(c.x>x1)x1=c.x;if(c.y<y0)y0=c.y;if(c.y>y1)y1=c.y;if(c.z<z0)z0=c.z;if(c.z>z1)z1=c.z;
     _e.set(c.pitch,c.th,c.roll,'YXZ');_m.compose(_v.set(c.x,c.y,c.z),_q.setFromEuler(_e),ONE);
     T.body.setMatrixAt(k,_m);T.body.setColorAt(k,c.color);T.ghost.setMatrixAt(k,_m);
     if(T.mir){T.mir.setMatrixAt(k,_m);T.mir.setColorAt(k,c.color);T.chr.setMatrixAt(k,_m);T.drk.setMatrixAt(k,_m);}
@@ -26,6 +31,8 @@ function syncCars(){
     if((c.mode==='police'||c.copCar||(c.rb&&c.mode!=='player'))&&!c.boom&&cb<copBars.length){const L=copBars[cb++];L.g.visible=true;L.g.position.set(c.x,c.y+c.T.roofH-1.43,c.z);L.g.rotation.y=c.th;const f=(performance.now()/160|0)%2;L.a.material.color.setRGB(f?3:.25,0,0);L.b.material.color.setRGB(0,f?.02:.3,f?.25:3);}
   }
   for(let k=cb;k<copBars.length;k++)copBars[k].g.visible=false;
+  // 20 m past the outermost car centres covers the longest vehicles, rotors and headlight beams
+  if(x0<=x1){CAR_SPHERE.center.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);CAR_SPHERE.radius=hypot(x1-x0,y1-y0,z1-z0)/2+20;}
   CT.forEach((T,i)=>{for(const im of[T.body,T.ghost,T.mir,T.chr,T.drk]){if(!im)continue;im.count=cnt[i];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}});
   for(const im of[tyreIM,tyreGhost,rimIM,calIM]){im.count=wn;im.instanceMatrix.needsUpdate=true;}if(calIM.instanceColor)calIM.instanceColor.needsUpdate=true;beams.count=bn;beams.instanceMatrix.needsUpdate=true;
 }
