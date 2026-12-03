@@ -696,12 +696,13 @@ Object.assign(FU,{tDepth:{value:null},uSun:{value:new THREE.Vector2(.5,.5)},uStr
   tBloom:{value:bloom.rt.texture},uBloom:{value:0},uBT:{value:new THREE.Vector2(1,1)},uT:{value:0}});
 finishPass.material.fragmentShader=finishPass.material.fragmentShader
   .replace('uniform sampler2D tDiffuse;',`uniform sampler2D tDiffuse,tDepth,tBloom;uniform vec2 uSun,uBT;uniform float uStr,uAsp,uBloom,uT;uniform vec3 uCol;
-    // one mip level of the glow, softened by four taps 1.5 texels out; the bias picks the level (the half-size target sits one level up)
-    vec4 lv(vec2 p,float L){vec2 o=uBT*exp2(L)*1.5;float b=L+1.;return .25*(texture2D(tBloom,p+o,b)+texture2D(tBloom,p-o,b)+texture2D(tBloom,p+vec2(o.x,-o.y),b)+texture2D(tBloom,p+vec2(-o.x,o.y),b));}`)
+    // one mip level of the glow, softened by four taps .75 texels out (further out, a small light shows four lobes in an X); the bias picks the level (the half-size target sits one level up)
+    vec4 lv(vec2 p,float L){vec2 o=uBT*exp2(L)*.75;float b=L+1.;return .25*(texture2D(tBloom,p+o,b)+texture2D(tBloom,p-o,b)+texture2D(tBloom,p+vec2(o.x,-o.y),b)+texture2D(tBloom,p+vec2(-o.x,o.y),b));}`)
   .replace('gl_FragColor = texture2D( tDiffuse, vUv );',`vec4 c=texture2D(tDiffuse,vUv);
-    // bloom: levels 0-6 (the fine levels keep small halos round lamps and signals; 6 stands in for the wide spread of three's big blurs), weighted like three's (lerpBloomFactor at radius .55), added the way its additive blend did (rgb · alpha), but
-    // with a floor on alpha: averaged down, a lamp's few pixels would lose their halo, which three's wide blurs kept
-    if(uBloom>0.){vec4 b=uBloom*(.56*lv(vUv,0.)+.56*lv(vUv,1.)+.56*lv(vUv,2.)+.58*lv(vUv,3.)+.6*lv(vUv,4.)+.62*lv(vUv,5.)+.64*lv(vUv,6.));c.rgb+=b.rgb*max(b.a,.6*uBloom);}
+    // bloom: levels 1-7, about as wide as three's UnrealBloomPass was here (it halved the half-size resolution it was given, so its blurs started at a quarter),
+    // weighted like its lerpBloomFactor at radius .55 (sum 3, spread over seven levels), and added the way its additive blend did: its blurs write alpha 1, so
+    // the glow is scaled by strength · 3 everywhere, not by the bright mask, which fades a few pixels from a light and left night halos ~5x too faint
+    if(uBloom>0.){vec3 b=uBloom*(.41*lv(vUv,1.).rgb+.41*lv(vUv,2.).rgb+.41*lv(vUv,3.).rgb+.42*lv(vUv,4.).rgb+.44*lv(vUv,5.).rgb+.45*lv(vUv,6.).rgb+.47*lv(vUv,7.).rgb);c.rgb+=b*uBloom*3.;}
     // sun shafts: march from each pixel toward the sun through the depth buffer; open sky along the way scatters light into haze
     if(uStr>=.001){vec2 dl=(vUv-uSun)/40.*.85;vec2 uv=vUv-dl*fract(sin(dot(vUv,vec2(12.9898,78.233)))*43758.5453);float dec=1.,acc=0.;
       for(int i=0;i<40;i++){uv-=dl;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)break;float sky=step(.99995,texture2D(tDepth,uv).r);vec2 q=(uv-uSun)*vec2(uAsp,1.);acc+=sky*exp(-dot(q,q)*9.)*dec;dec*=.97;}
