@@ -30,6 +30,8 @@ npm run perf -- --full     # also a leak check and real frame times (~2 min)
 npm run perf -- --update   # record a new baseline after a change you mean
 ```
 
+to check how a rendering change looks, `node tools/shots.mjs --out=<dir>` takes 16 screenshots (the perf spots plus shadows up close, distant towers, golden hour and night). add `--root=<checkout>` to shoot another checkout, such as a git worktree of an older commit, and compare the two folders
+
 ## code
 
 no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`, `adaptres.js` for the automatic resolution) are unit-tested. styles are in `src/style.css`. the building facade textures are drawn in background workers while the city loads (`src/texgen.js` draws them, `src/texworker.js` runs it, `src/facades.js` starts the workers and falls back to the main thread).
