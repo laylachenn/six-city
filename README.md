@@ -38,6 +38,8 @@ npm run smoke -- --only=missions,races # some of it
 npm run smoke -- --only=finish --trace=h3,s1  # every autopilot move for those missions
 ```
 
+github actions runs `npm test` and the smoke test on every push to main and every pull request (`.github/workflows/test.yml`). the runners have no gpu, so there it renders in software (`--software`, on whenever `CI` is set): small frames, no slow-frame check, and no sweep over the whole map, which takes too long without a gpu. run the full `npm run smoke` locally for those.
+
 to check how a rendering change looks, `node tools/shots.mjs --out=<dir>` takes 16 screenshots (the perf spots plus shadows up close, distant towers, golden hour and night). add `--root=<checkout>` to shoot another checkout, such as a git worktree of an older commit, and compare the two folders
 
 ## code
