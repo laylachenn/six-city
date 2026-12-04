@@ -1,0 +1,42 @@
+# Unit tests and the smoke test on every push. The runners have no GPU, so the smoke test renders in software
+# (tools/smoke.mjs turns --software on when CI is set): small frames, no slow-frame check. It runs in five parallel
+# slices; the 700 m sweep over the whole map (grid) is left to `npm run smoke` on a real GPU, as it takes far too long here.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm test
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        only:
+          - finish
+          - cutscenes
+          - chutes
+          - missions,ui,winter
+          - interiors,races,vehicles,favours,events
+    name: smoke (${{ matrix.only }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run smoke -- --only=${{ matrix.only }}
+        env:
+          CHROME: /usr/bin/google-chrome

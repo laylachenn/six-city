@@ -16,6 +16,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), opt = n => argv.find(a => a.startsWith('--' + n + '='))?.split('=')[1];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const FRAME_MS = 1000, GRID = 700, HOME = [360, -377];
+// --software (on by default in CI, which has no GPU): render with SwiftShader and report the longest frame instead of failing on it
+const SOFTWARE = flag('software') || !!process.env.CI;
 
 function serve() {
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png',
@@ -74,13 +76,13 @@ async function main() {
   const only = opt('only')?.split(','), want = n => !only || only.includes(n);
   const srv = await serve(), port = srv.address().port;
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: !flag('headed'), protocolTimeout: 600000,
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
+    args: [...(SOFTWARE ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
   const fails = [], skips = [], t0 = Date.now();
   let phase = 'load', item = '';
   const fail = (what, msg) => { fails.push(`${phase}${item ? ' · ' + item : ''}: ${what}: ${msg}`); };
   try {
     const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 720 });
+    await page.setViewport(SOFTWARE ? { width: 320, height: 180 } : { width: 1280, height: 720 }); // software rendering pays per pixel
     await page.evaluateOnNewDocument(SEED);
     await page.evaluateOnNewDocument(RIG);
     page.on('pageerror', e => fail('page error', e.message.split('\n')[0]));
@@ -131,7 +133,7 @@ async function main() {
       // entering fades for 650 ms of real time before you're inside: wait for it, or the next door's entry piles up behind it
       for (const id of doors) {
         await ev(id => { window.__enter(id); }, id); item = id;
-        try { await page.waitForFunction('window.__IN()', { timeout: 4000, polling: 50 }); } catch { fail('door', "didn't get inside"); continue; }
+        try { await page.waitForFunction('window.__IN()', { timeout: SOFTWARE ? 30000 : 4000, polling: 50 }); } catch { fail('door', "didn't get inside"); continue; }
         await run(id, () => {}, 60); await ev(() => { if (window.__IN()) window.__exit(); });
       }
       await reset(); done(t, doors.length);
@@ -176,7 +178,7 @@ async function main() {
           if (trace) console.log(`        ${it} ${st.act || 'done'} · ${(st.text || '').slice(0, 80)} · ${await ev(() => { const P = window.__dbg.player, c = window.__G.car; return `at ${P.x | 0},${P.z | 0}${c ? ' in ' + c.T.name + ' v' + Math.hypot(c.vx, c.vz).toFixed(1) : ''}${window.__IN() ? ' inside' : ''}`; })}`);
           if (st.done) break;
           same = st.key === last ? same + 1 : 0; last = st.key;
-          if (st.act === 'through the door') { try { await page.waitForFunction('window.__IN()', { timeout: 4000, polling: 50 }); } catch {} }
+          if (st.act === 'through the door') { try { await page.waitForFunction('window.__IN()', { timeout: SOFTWARE ? 30000 : 4000, polling: 50 }); } catch {} }
           if (same === 8 || same === 20) await ev(() => { if (window.__G.car) window.__toggleCar(); }); // some steps want you on foot
           if (same >= 40) { st.fight = await ev(() => JSON.stringify(window.__fight && window.__fight())); break; }
           await ev(() => window.__sim(60));
@@ -245,8 +247,8 @@ async function main() {
     }
     phase = 'end'; item = '';
     const gap = await ev(() => ({ ms: Math.round(window.__sm.maxGap), at: window.__sm.gapAt }));
-    if (gap.ms > FRAME_MS) fail('slow frame', `${gap.ms} ms in ${gap.at}`);
-    console.log(`\n  longest frame ${gap.ms} ms (${gap.at}) · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    if (gap.ms > FRAME_MS && !SOFTWARE) fail('slow frame', `${gap.ms} ms in ${gap.at}`);
+    console.log(`\n  longest frame ${gap.ms} ms (${gap.at})${SOFTWARE ? ' [software rendering: not checked]' : ''} · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   } finally { await browser.close(); srv.close(); }
   if (skips.length) { console.log(`\nskipped (${skips.length}): the game had nothing to start there, not a failure`); for (const k of skips) console.log('  ' + k); }
   if (fails.length) { console.log(`\nFAILED (${fails.length})`); for (const f of fails) console.log('  ' + f); process.exit(1); }
