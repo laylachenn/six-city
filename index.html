@@ -67,34 +67,35 @@
       <button id="mChar" disabled>Character</button>
       <button id="mJobs" disabled>Story &amp; missions</button>
       <button id="mMap" disabled>Map &amp; teleport</button>
-      <button id="mCtl">Controls</button>
+      <button id="mCtl">Settings</button>
       <button id="mSaves" disabled>Saves</button>
     </div>
     <div id="err"></div>
   </div>
   <div id="ctl">
-    <h3>Controls</h3>
-    <div class="r">Move · drive<b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b></div>
+    <h3>Settings</h3>
+    <h4>Sound</h4>
+    <label class="r">Volume<span class="rng"><input type="range" id="sMaster" min="0" max="100" step="1"><output></output></span></label>
+    <label class="r">Radio &amp; DJs<span class="rng"><input type="range" id="sRadio" min="0" max="100" step="1"><output></output></span></label>
+    <label class="r">Sound effects<span class="rng"><input type="range" id="sEffects" min="0" max="100" step="1"><output></output></span></label>
+    <h4>Mouse</h4>
+    <label class="r">Look sensitivity<span class="rng"><input type="range" id="sSens" min="25" max="300" step="5"><output></output></span></label>
+    <div class="r">Invert up / down<button id="sInv" class="tg" role="switch" aria-checked="false"><i></i></button></div>
+    <h4>Keys<button id="sReset">Reset keys</button></h4>
+    <p class="snote">Click a key, then press the one you want. <kbd>Esc</kbd> cancels. Picking a key that’s already in use swaps the two.</p>
+    <div id="sMsg" aria-live="polite"></div>
+    <div id="sKeys"></div>
+    <h4>Fixed</h4>
     <div class="r">Look around<b><kbd>Mouse</kbd></b></div>
     <div class="r">Shoot · punch<b><kbd>Left click</kbd></b></div>
     <div class="r">Aim over the shoulder<b><kbd>Right click</kbd></b></div>
     <div class="r">Weapons<b><kbd>1</kbd>–<kbd>6</kbd><kbd>Scroll</kbd></b></div>
-    <div class="r">Weapon wheel<b>hold <kbd>Q</kbd></b></div>
-    <div class="r">Reload<b><kbd>R</kbd></b></div>
-    <div class="r">Talk · buy · enter · pick option<b><kbd>E</kbd><kbd>1–6</kbd></b></div>
-    <div class="r">Enter / exit a car<b><kbd>F</kbd></b></div>
-    <div class="r">Jump · handbrake<b><kbd>Space</kbd></b></div>
-    <div class="r">Sprint<b><kbd>Shift</kbd></b></div>
-    <div class="r">City map · waypoints · teleport<b><kbd>Tab</kbd></b></div>
-    <div class="r">Story, missions &amp; heists<b><kbd>J</kbd></b></div>
-    <div class="r">Phone<b><kbd>K</kbd></b></div>
-    <div class="r">Cutscenes: next line · skip<b><kbd>Space</kbd><kbd>X</kbd></b></div>
-    <div class="r">Go to an address or shop<b><kbd>/</kbd></b></div>
-    <div class="r">Skip an hour · weather<b><kbd>T</kbd><kbd>Y</kbd></b></div>
-    <div class="r">Throw a snowball (in winter)<b><kbd>G</kbd></b></div>
-    <div class="r">Graphics quality (also on the menu) · mute<b><kbd>P</kbd><kbd>N</kbd></b></div>
+    <div class="r">Pick an option<b><kbd>1</kbd>–<kbd>6</kbd></b></div>
+    <div class="r">Radio station (in a car)<b><kbd>,</kbd><kbd>.</kbd><kbd>Scroll</kbd></b></div>
+    <div class="r">Cutscenes: next line · skip<b><kbd data-k="Space">Space</kbd><kbd>Enter</kbd><kbd>X</kbd></b></div>
+    <div class="r">Move (also)<b><kbd>Arrows</kbd></b></div>
     <div class="r">Menu<b><kbd>Esc</kbd></b></div>
-    <div class="r" style="color:var(--mute)">Walk into a glowing marker to start a mission · press E at a yellow door to go inside a landmark</div>
+    <div class="r" style="color:var(--mute)">Walk into a glowing marker to start a mission · press <kbd data-k="KeyE">E</kbd> at a yellow door to go inside a landmark</div>
   </div>
   <div id="saves"><h3>Saves</h3><div id="slots"></div><input type="file" id="simp" accept=".json,application/json" hidden>
     <p class="snote">The game saves itself as you play, into the slot marked “playing”. Export a slot to keep a copy or move it to another browser. Phone photos are shared by all slots.</p></div>
@@ -140,6 +141,7 @@
 </script>
 
 <script>window.addEventListener('error',e=>{const el=document.getElementById('err');if(el)el.textContent='Error: '+(e.message||'failed to load (internet is needed to fetch three.js and fonts)');});</script>
+<script type="module" src="src/settingsui.js"></script>
 <script type="module" src="src/game/index.js"></script>
 </body>
 </html>

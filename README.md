@@ -16,6 +16,8 @@ then open the page and press play.
 
 the game saves itself as you play. **saves** on the menu has three slots, and you can export a slot to a .json file to keep a backup or move it to another browser.
 
+**settings** on the menu (also from the pause menu) has volume, radio and sound-effect sliders, mouse sensitivity and invert up/down, and lets you rebind any key in the table below: click it, press the new key, and a key that's already taken swaps over. the in-game hints follow your keys ("press E" becomes whatever you picked), and with a non-qwerty keyboard they show the letters printed on your keys. settings are kept in this browser and shared by all save slots.
+
 casino rules are unit-tested:
 
 ```
@@ -44,9 +46,11 @@ to check how a rendering change looks, `node tools/shots.mjs --out=<dir>` takes 
 
 ## code
 
-no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`, `adaptres.js` for the automatic resolution) are unit-tested. styles are in `src/style.css`. the building facade textures are drawn in background workers while the city loads (`src/texgen.js` draws them, `src/texworker.js` runs it, `src/facades.js` starts the workers and falls back to the main thread).
+no bundler: the browser loads `src/game/index.js`, which pulls in the game modules in numbered order (`01-core.js` … `35-chute.js`, each importing the one before). the rules that don't need a page (`src/casino.js`, `radio.js`, `harbour.js`, `property.js`, `gangs.js`, `gigs.js`, `afterstory.js`, `completion.js`, `races.js`, `winter.js`, `custody.js`, `heli.js`, `chute.js`, `saves.js`, `settings.js` for volumes, mouse and key bindings, `adaptres.js` for the automatic resolution) are unit-tested. the settings panel itself is `src/settingsui.js`, which loads on its own so it works while the city is still loading. styles are in `src/style.css`. the building facade textures are drawn in background workers while the city loads (`src/texgen.js` draws them, `src/texworker.js` runs it, `src/facades.js` starts the workers and falls back to the main thread).
 
 ## controls
+
+the defaults; all but the mouse, `1`–`6`, `esc` and the radio's `,` `.` can be changed in **settings**.
 
 | | |
 |---|---|

@@ -7,7 +7,7 @@ import { BASINS, nearestEdge, walkable } from './04-world.js';
 import { hood } from './05-landmarks.js';
 import { cars } from './06-cars.js';
 import { GARAGES, peds } from './07-people.js';
-import { G, hintEl, player } from './08-input.js';
+import { G, hintEl, keyText, player } from './08-input.js';
 import { HELI, RB, WANT, wCen, wLvl, wNeed, wR } from './10-police.js';
 import { GIVERS, MISSIONS, MS, SAVE } from './11-missions.js';
 import { HOUSES, nearHomeGarage } from './13-homes.js';
@@ -143,7 +143,7 @@ function drawHud(fps){
   if(!hint&&G.winterHint)hint=G.winterHint;
   if(!hint&&G.custodyHint)hint=G.custodyHint;
   if(!hint&&G.missionHint)hint=G.missionHint;
-  if(hintEl.textContent!==hint)hintEl.textContent=hint;
+  if(hint!==__gs.hintRaw){__gs.hintRaw=hint;hintEl.textContent=keyText(hint);}
   const pg='MISSIONS '+SAVE.done.length+'/'+MISSIONS.length;if(hud.prog.textContent!==pg)hud.prog.textContent=pg;
   hud.fps.textContent=fps+' fps · '+QUAL[__gs.qual].name+' · '+__gs.pr.toFixed(2)+'x';
 }

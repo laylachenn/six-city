@@ -1,22 +1,25 @@
 // Six City — audio. One of the game's modules; they load in numbered order (src/game/index.js).
 import './16-map.js';
 import * as RD from '../radio.js';
+import * as ST from '../settings.js';
 import { __gs, __late, later } from './shared.js';
 import { $, TEST, abs, ceil, clamp, floor, hypot, max, min, rnd } from './01-core.js';
 import { WX, WXM } from './02-sky.js';
 import { hood, placeName } from './05-landmarks.js';
 import { cars } from './06-cars.js';
-import { G, player, toggleCar } from './08-input.js';
+import { G, SET, player, toggleCar } from './08-input.js';
 import { HELI } from './10-police.js';
 import { SAVE } from './11-missions.js';
 import { CUT } from './12-story.js';
-later({AC:()=>AC,RAD:()=>RAD,initAudio:()=>initAudio,master:()=>master,radioCycle:()=>radioCycle,radioHush:()=>radioHush,thud:()=>thud}); // for earlier modules, read when called
+later({applyVolumes:()=>applyVolumes,AC:()=>AC,RAD:()=>RAD,initAudio:()=>initAudio,master:()=>master,radioCycle:()=>radioCycle,radioHush:()=>radioHush,thud:()=>thud}); // for earlier modules, read when called
 
 /* ============================== audio ============================== */
-let AC=null,master=null,eng=null,engGain=null,sir=null,sirGain=null,heliGain=null;__gs.muted=false;
+// out: the volume slider (and N to mute) · master: sound effects, which everything but the radio plays into · radioVol: the radio
+let AC=null,out=null,radioVol=null,master=null,eng=null,engGain=null,sir=null,sirGain=null,heliGain=null;__gs.muted=false;
+function applyVolumes(){if(!AC)return;const g=ST.gains(SET);out.gain.value=__gs.muted?0:g.master;master.gain.value=g.effects;radioVol.gain.value=g.radio;}
 function initAudio(){
   if(AC)return;try{
-    AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);
+    AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createGain();out.connect(AC.destination);master=AC.createGain();master.connect(out);radioVol=AC.createGain();radioVol.connect(out);applyVolumes();
     eng=AC.createOscillator();eng.type='sawtooth';const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;engGain=AC.createGain();engGain.gain.value=0;eng.connect(f);f.connect(engGain);engGain.connect(master);eng.start();
     sir=AC.createOscillator();sir.type='triangle';sirGain=AC.createGain();sirGain.gain.value=0;sir.connect(sirGain);sirGain.connect(master);sir.start();
     { // helicopter: low noise chopped by the rotor
@@ -52,7 +55,7 @@ function radioInit(){
   if(RAD.bus||!AC)return;
   RAD.out=AC.createGain();RAD.out.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=55;
   const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;
-  RAD.bus=AC.createGain();RAD.bus.gain.value=.3;RAD.bus.connect(hp);hp.connect(lp);lp.connect(comp);comp.connect(RAD.out);RAD.out.connect(master);
+  RAD.bus=AC.createGain();RAD.bus.gain.value=.3;RAD.bus.connect(hp);hp.connect(lp);lp.connect(comp);comp.connect(RAD.out);RAD.out.connect(radioVol);
   const n=AC.sampleRate,b=AC.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=rnd()*2-1;RAD.noise=b;
 }
 // --- instruments: every note is a short-lived node chain that disconnects itself
@@ -95,7 +98,7 @@ function radioCtx(){return{hood:hood(__gs.FX,__gs.FZ),place:placeName(__gs.FX,__
 function radioSay(text,st,then){
   if(!SPK||TEST||__gs.muted){then&&setTimeout(then,1200);return;}
   const u=new SpeechSynthesisUtterance(text),idx=RD.STATIONS.indexOf(st);if(rVoices.length)u.voice=rVoices[(idx*3)%rVoices.length];
-  u.pitch=st.voice.pitch;u.rate=st.voice.rate;u.volume=.9;const my=RAD.on,id=RAD.sayId=(RAD.sayId||0)+1;
+  u.pitch=st.voice.pitch;u.rate=st.voice.rate;u.volume=ST.gains(SET).voice;const my=RAD.on,id=RAD.sayId=(RAD.sayId||0)+1;
   u.onstart=()=>{if(RAD.sayId===id)RAD.speaking=true;};u.onend=u.onerror=()=>{if(RAD.sayId!==id)return;RAD.speaking=false;if(then&&RAD.on===my&&RAD.live)then();};
   SPK.cancel();SPK.speak(u);RAD.speaking=true;}
 function radioHush(){RAD.sayId=(RAD.sayId||0)+1;if(SPK&&RAD.speaking)SPK.cancel();RAD.speaking=false;}
@@ -127,7 +130,7 @@ function stepRadio(dt){
     if(at>=t-.05)radioPlayStep(c.song,RAD.step,max(at,t));
     RAD.step++;}
 }
-if(TEST){window.__radio=()=>({on:RAD.on,live:RAD.live,song:RAD.cur&&{n:RAD.cur.n,title:RAD.cur.song.title,artist:RAD.cur.song.artist,bpm:RAD.cur.song.bpm},step:RAD.step,gain:RAD.out&&RAD.out.gain.value,pop:radioEl.textContent,ac:AC&&AC.state});window.__tune=radioTune;window.__rlevel=()=>{if(!RAD.an){RAD.an=AC.createAnalyser();RAD.an.fftSize=2048;RAD.out.connect(RAD.an);}const d=new Float32Array(2048);RAD.an.getFloatTimeDomainData(d);let s=0,p=0;for(const v of d){s+=v*v;p=Math.max(p,Math.abs(v));}return{rms:+Math.sqrt(s/d.length).toFixed(3),peak:+p.toFixed(3)};};window.__initAudio=()=>{initAudio();return AC&&AC.state;};
+if(TEST){window.__vol=()=>out&&{out:out.gain.value,fx:master.gain.value,radio:radioVol.gain.value};window.__radio=()=>({on:RAD.on,live:RAD.live,song:RAD.cur&&{n:RAD.cur.n,title:RAD.cur.song.title,artist:RAD.cur.song.artist,bpm:RAD.cur.song.bpm},step:RAD.step,gain:RAD.out&&RAD.out.gain.value,pop:radioEl.textContent,ac:AC&&AC.state});window.__tune=radioTune;window.__rlevel=()=>{if(!RAD.an){RAD.an=AC.createAnalyser();RAD.an.fftSize=2048;RAD.out.connect(RAD.an);}const d=new Float32Array(2048);RAD.an.getFloatTimeDomainData(d);let s=0,p=0;for(const v of d){s+=v*v;p=Math.max(p,Math.abs(v));}return{rms:+Math.sqrt(s/d.length).toFixed(3),peak:+p.toFixed(3)};};window.__initAudio=()=>{initAudio();return AC&&AC.state;};
   window.__carIn=()=>{if(G.car)return true;let b=null,bd=1e9;for(const c of cars){if(c.T.tram)continue;const d=hypot(c.x-player.x,c.z-player.z);if(d<bd){bd=d;b=c;}}if(!b)return false;player.x=b.x+2;player.z=b.z;toggleCar();return !!G.car;};}
 
 export { AC, RAD, engGain, heliGain, master, radioHush, sirGain, stepAudio, stepRadio, thud };

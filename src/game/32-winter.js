@@ -7,7 +7,7 @@ import { SEASON, WX, night } from './02-sky.js';
 import { solidAt } from './04-world.js';
 import { RINKS } from './05-landmarks.js';
 import { emit, peds } from './07-people.js';
-import { G, K, flash, player } from './08-input.js';
+import { G, K, flash, logical, player } from './08-input.js';
 import { SAVE } from './11-missions.js';
 import * as WI from '../winter.js';
 later({stepWinter:()=>stepWinter,skateStep:()=>skateStep,seasonTag:()=>seasonTag});
@@ -119,7 +119,7 @@ const LAUGH=['Oh, it is ON.','Ha! Nice arm.','Really? REALLY?','Okay, okay, you 
 function throwBall(x,y,z,vx,vy,vz,from){if(BALLS.length>=BMAX)BALLS.shift();BALLS.push({x,y,z,vx,vy,vz,from,t:0});}
 function puff(x,y,z,n=10){for(let k=0;k<n;k++)emit(x,y,z,(rnd()-.5)*2.4,rnd()*2,(rnd()-.5)*2.4,.12,.5,.97,.85);}
 function canThrow(){return G.running&&G.started&&!G.car&&!G.ride&&!G.tram&&!G.busy&&!G.uiOpen&&!__late.CUT&&!__late.BM?.open&&!SS.rink&&player.state!=='dead'&&!__gs.IN&&WX.cover>.25;}
-addEventListener('keydown',e=>{if(e.code!=='KeyG'||e.repeat||!G.ready)return;
+addEventListener('keydown',e=>{if(logical(e.code)!=='KeyG'||e.target.tagName==='INPUT'||e.repeat||!G.ready)return;
   if(!canThrow()){if(G.running&&!G.car&&!__gs.IN&&WX.cover<=.25&&SEASON.name==='Winter'){G.note='Not enough snow on the ground for a snowball yet';G.noteT=3;}return;}
   if(SS.ball>0)return;SS.ball=.45;
   const yaw=__gs.camYaw,pit=-(__gs.camPitch||0)*.6+.18,s=19,fx=sin(yaw),fz=cos(yaw);

@@ -6,7 +6,7 @@ import { $, EDGES, NODES, TEST, canvas, cos, floor, hypot, max, min, sin } from 
 import { curbSpot, streamTick } from './05-landmarks.js';
 import { CT, cars, mkCar, nearestNode, pathTo, spawnTraffic } from './06-cars.js';
 import { GARAGES, beacon, peds, placePed } from './07-people.js';
-import { G, flash, player } from './08-input.js';
+import { G, flash, keyText, player } from './08-input.js';
 later({MS:()=>MS,SAVE:()=>SAVE,closeBoard:()=>closeBoard,failMission:()=>failMission,openBoard:()=>openBoard}); // for earlier modules, read when called
 __gs.saveGame=saveGame$fn;
 
@@ -226,7 +226,7 @@ function stepMission(dt){
   G.saveT=(G.saveT||0)+dt;if(G.saveT>8){G.saveT=0;__gs.saveGame(true);}
   for(const k in GIVERS){const g=GIVERS[k];g.beacon.visible=!MS&&!!nextFor(k);}
   if(!MS){
-    if(G.noteT>0){G.noteT-=dt;const t='📣 '+G.note;if($('job').textContent!==t)$('job').textContent=t;}
+    if(G.noteT>0){G.noteT-=dt;const t=keyText('📣 '+G.note);if($('job').textContent!==t)$('job').textContent=t;}
     for(const k in GIVERS){const g=GIVERS[k],m=nextFor(k);if(!m)continue;const d=hypot(__gs.FX-g.at[0],__gs.FZ-g.at[1]);
       const ok=readyM(m),why=reqList(m).find(r=>!r.ok);
       if(d<16)G.missionHint=ok?`${g.name}: “${m.title}” — walk into the marker`:`${g.name}: “${m.title}” — ${why?why.t:''}`;
@@ -243,7 +243,7 @@ function stepMission(dt){
   tgtBeacon.scale.x=tgtBeacon.scale.z=1+sin(G.sigT*5)*.1;
   let txt=`${MS.def.icon||(MS.def.heist?'💰':'⭐')} ${MS.def.title}: ${st.text(MS)}`;
   if(MS.timer>0){const s=MS.timer|0;txt+=` — ${s/60|0}:${String(s%60).padStart(2,'0')}`;}
-  if($('job').textContent!==txt)$('job').textContent=txt;
+  txt=keyText(txt);if($('job').textContent!==txt)$('job').textContent=txt;
 }
 if(TEST)window.__fail=()=>{if(MS)failMission('test');};
 if(TEST)window.__ms=()=>MS;
