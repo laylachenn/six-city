@@ -733,7 +733,19 @@ function setPR(v){renderer.setPixelRatio(v);composer.setPixelRatio(v);}
 // compile every material ahead of the first frame, off the main thread where the browser can. Materials are compiled for whatever
 // render target is bound: the game draws into the post-processing buffer (linear colour, tone mapped at the end), not straight to
 // the screen, so bind that buffer or every program gets compiled a second time, synchronously, on the first frame
-function warmShaders(){renderer.setRenderTarget(__gs.qual>0?composer.readBuffer:null);try{return renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(null);}}
+// The ambient occlusion pass draws full-screen quads that aren't in the scene (n8ao keeps each on ._mesh): compile those too, or
+// they compile synchronously on the first frame (~0.3 s on an M1). Its targets are linear like the post-processing buffer, so they match
+function aoQuads(){const out=[],seen=new Set(),find=(o,d)=>{if(!o||typeof o!=='object'||seen.has(o)||d>2)return;seen.add(o);
+  if(o._mesh&&o._mesh.isMesh&&o._mesh.material&&o._mesh.material.isShaderMaterial){out.push(o._mesh);return;}
+  for(const k of Object.keys(o)){const v=o[k];if(v&&typeof v==='object'&&!v.isTexture&&!v.isRenderTarget&&!v.isWebGLRenderTarget&&!v.isObject3D&&!v.isBufferGeometry&&!v.isMaterial)find(v,d+1);}};
+  if(aoPass)find(aoPass,0);return out;}
+function warmShaders(){renderer.setRenderTarget(__gs.qual>0?composer.readBuffer:null);
+  try{return Promise.all([renderer.compileAsync(scene,camera),...(__gs.qual>0?aoQuads().map(m=>renderer.compileAsync(m,camera)):[])]);}finally{renderer.setRenderTarget(null);}}
+// the same for objects that are hidden for now (pooled people: the warm-up skips what isn't visible, so their first appearance
+// would compile on the spot), lit by the scene's lights
+function warmObjects(objs){renderer.setRenderTarget(__gs.qual>0?composer.readBuffer:null);
+  try{return Promise.all(objs.map(o=>{const v=o.visible;o.visible=true;try{return renderer.compileAsync(o,camera,scene);}finally{o.visible=v;}}));}
+  finally{renderer.setRenderTarget(null);}}
 // Bloom is skipped while the sun is high outdoors: at its daytime threshold almost nothing is bright enough to glow (no visible change),
 // and on Apple GPUs its ten chained blur passes cost ~6 ms a frame. It fades in as the sun gets low (golden hour, dusk) and stays for the night.
 function renderFrame(){if(__gs.qual>0){stepShafts();grade.uniforms.uT.value=(grade.uniforms.uT.value+.137)%10;
@@ -751,4 +763,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, composer, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamAll, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, composer, warmObjects, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamAll, streamTick, updateWorldLights, volsOf };

@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { __gs, __late, later } from './shared.js';
 import { PI, REAL, TEST, abs, camera, cos, hypot, lerp, max, min, renderer, scene, sin, smooth } from './01-core.js';
 import { XAX } from './04-world.js';
-import { renderFrame } from './05-landmarks.js';
+import { renderFrame, warmObjects } from './05-landmarks.js';
 import { mkGhost } from './06-cars.js';
 import { PIMS, pedPose, peds } from './07-people.js';
 import { G, player } from './08-input.js';
@@ -128,6 +128,7 @@ async function loadChars(){
   if(REAL){RBS=await loadRB().catch(e=>{console.warn('realistic people unavailable',e);return null;});}
   for(const p of peds)(RBS&&!p.isPlayer&&!p.copPed)?dressRB(p):dressPed(p); // officers keep the uniform-coloured characters
   useRigs=true;for(const im of PIMS)im.count=0;
+  if(!TEST){const roots=[...new Set(peds.map(p=>p.rig&&p.rig.root).filter(Boolean))];warmObjects(roots).catch(e=>console.warn('character shader warm-up failed',e));} // compile their shaders now, in the background
   if(TEST){for(let k=0;k<(location.search.includes('run')?24:3);k++)__late.update(1/60);__gs.holdRender=false;renderFrame();console.log('CHARS loaded',peds.length,renderer.info.render.calls,renderer.info.render.triangles);}
 }
 const _qt=new THREE.Quaternion(),_qa=new THREE.Quaternion(),qSp=new THREE.Quaternion(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),qN=new THREE.Quaternion(),qH=new THREE.Quaternion(),

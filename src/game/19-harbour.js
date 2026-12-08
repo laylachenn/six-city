@@ -66,8 +66,8 @@ function boatGeo(T,colHex){
     const D=T.deck,cab=D-H;hullGB(gb,L*.5,T.W,H,W,C3(.55,.5,.42),bot,C3(.12,.3,.6));
     // the loft above tapers to a bow; mirror it so both ends are bows
     const g2=new GB();hullGB(g2,L*.5,T.W,H,W,C3(.55,.5,.42),bot,C3(.12,.3,.6));
-    for(let i=0;i<gb.p.length;i+=3)gb.p[i+2]+=L*.25;for(let i=0;i<g2.p.length;i+=3){g2.p[i+2]=-g2.p[i+2]-L*.25;g2.p[i]=-g2.p[i];}
-    gb.p.push(...g2.p);gb.n.push(...g2.n.map((v,i)=>i%3===1?v:-v));gb.u.push(...g2.u);gb.c.push(...g2.c);
+    for(let i=0;i<gb.k*3;i+=3)gb.P[i+2]+=L*.25;for(let i=0;i<g2.k*3;i+=3){g2.P[i+2]=-g2.P[i+2]-L*.25;g2.P[i]=-g2.P[i];g2.N[i]=-g2.N[i];g2.N[i+2]=-g2.N[i+2];}
+    gb.append(g2);
     boxGB(gb,0,H,0,T.W*.86,cab,L*.7,W);boxGB(gb,0,H+cab*.38,0,T.W*.865,cab*.4,L*.7+.02,glass);
     boxGB(gb,0,D-.05,0,T.W*.96,.12,L*.86,C3(.62,.58,.5));
     for(const sx of[-1,1]){boxGB(gb,sx*T.W*.47,D,0,.06,1.0,L*.86,W);for(let z=-L*.42;z<=L*.42;z+=2.4)boxGB(gb,sx*T.W*.47,D,z,.08,1.0,.08,W);}

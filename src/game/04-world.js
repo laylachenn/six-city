@@ -90,19 +90,24 @@ function nrmOf(a,b,c,ref){ // unit normal of triangle, flipped to agree with ref
   const e1x=b[0]-a[0],e1y=b[1]-a[1],e1z=b[2]-a[2],e2x=c[0]-a[0],e2y=c[1]-a[1],e2z=c[2]-a[2];
   let x=e1y*e2z-e1z*e2y,y=e1z*e2x-e1x*e2z,z=e1x*e2y-e1y*e2x;const l=hypot(x,y,z)||1;x/=l;y/=l;z/=l;
   if(x*ref[0]+y*ref[1]+z*ref[2]<0){x=-x;y=-y;z=-z;}return[x,y,z];}
-class GB{ // simple non-indexed geometry builder
-  constructor(){this.p=[];this.n=[];this.u=[];this.c=[];}
+class GB{ // simple non-indexed geometry builder: writes straight into Float32Arrays that double when full (plain arrays cost a copy into typed arrays and a lot of garbage at load)
+  constructor(){this.k=0;this.cap=0;this.P=this.N=this.U=this.C=null;}
+  grow(){const cap=max(96,this.cap*2),k=this.k,g=(A,w)=>{const B=new Float32Array(cap*w);if(A)B.set(A.subarray(0,k*w));return B;};
+    this.P=g(this.P,3);this.N=g(this.N,3);this.U=g(this.U,2);this.C=g(this.C,3);this.cap=cap;}
   tri(a,b,c,n,col,ua,ub,uc){
     const e1x=b[0]-a[0],e1y=b[1]-a[1],e1z=b[2]-a[2],e2x=c[0]-a[0],e2y=c[1]-a[1],e2z=c[2]-a[2];
     if((e1y*e2z-e1z*e2y)*n[0]+(e1z*e2x-e1x*e2z)*n[1]+(e1x*e2y-e1y*e2x)*n[2]<0){let t=b;b=c;c=t;t=ub;ub=uc;uc=t;}
-    const P=this.p,N=this.n,U=this.u,C=this.c;
-    P.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
-    for(let k=0;k<3;k++){N.push(n[0],n[1],n[2]);C.push(col.r,col.g,col.b);}
-    U.push(ua?ua[0]:0,ua?ua[1]:0,ub?ub[0]:0,ub?ub[1]:0,uc?uc[0]:0,uc?uc[1]:0);}
+    if(this.k+3>this.cap)this.grow();
+    const P=this.P,N=this.N,U=this.U,C=this.C,i3=this.k*3,i2=this.k*2,nx=n[0],ny=n[1],nz=n[2],r=col.r,g=col.g,bl=col.b;
+    P[i3]=a[0];P[i3+1]=a[1];P[i3+2]=a[2];P[i3+3]=b[0];P[i3+4]=b[1];P[i3+5]=b[2];P[i3+6]=c[0];P[i3+7]=c[1];P[i3+8]=c[2];
+    for(let k=0;k<9;k+=3){N[i3+k]=nx;N[i3+k+1]=ny;N[i3+k+2]=nz;C[i3+k]=r;C[i3+k+1]=g;C[i3+k+2]=bl;}
+    U[i2]=ua?ua[0]:0;U[i2+1]=ua?ua[1]:0;U[i2+2]=ub?ub[0]:0;U[i2+3]=ub?ub[1]:0;U[i2+4]=uc?uc[0]:0;U[i2+5]=uc?uc[1]:0;
+    this.k+=3;}
   quad(a,b,c,d,n,col,ua,ub,uc,ud){this.tri(a,b,c,n,col,ua,ub,uc);this.tri(a,c,d,n,col,ua,uc,ud);}
-  get empty(){return this.p.length===0;}
-  geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeBoundingSphere();return g;}
+  get empty(){return this.k===0;}
+  append(o){while(this.k+o.k>this.cap)this.grow();const k=this.k,n=o.k;this.P.set(o.P.subarray(0,n*3),k*3);this.N.set(o.N.subarray(0,n*3),k*3);this.U.set(o.U.subarray(0,n*2),k*2);this.C.set(o.C.subarray(0,n*3),k*3);this.k+=n;}
+  geo(){const g=new THREE.BufferGeometry(),k=this.k,A=(X,w)=>new THREE.BufferAttribute(X?X.slice(0,k*w):new Float32Array(0),w);
+    g.setAttribute('position',A(this.P,3));g.setAttribute('normal',A(this.N,3));g.setAttribute('uv',A(this.U,2));g.setAttribute('color',A(this.C,3));g.computeBoundingSphere();return g;}
 }
 function polyInto(gb,p,y,uvs,col){ // flat polygon, facing up
   if(p.length<3)return;let faces;
