@@ -5,7 +5,7 @@ import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
 import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMat, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
-import { PROPS, composer, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamTick, updateWorldLights } from './05-landmarks.js';
+import { PROPS, composer, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamAll, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
 import { emit, jobBeacon, peds, placePed, stepCrowd, stepParticles, stepPed, syncPeds } from './07-people.js';
 import { G, K, autoLower, msgEl, player, startGame, stepPlayer, toggleCar } from './08-input.js';
@@ -131,6 +131,7 @@ if(TEST)window.__audit=async()=>{const out=[],wait=ms=>new Promise(r=>setTimeout
   return{doors:out,badPlaces:pl};};
 // tools/perf.mjs: pin the resolution so numbers compare, then time the update and the render (readPixels waits for the GPU)
 if(TEST)window.__perf={lockPR(v){__gs.prLock=true;__gs.pr=v;setPR(v);},
+  drain(){streamAll(__gs.FX,__gs.FZ);},
   update(n){const t=performance.now();for(let k=0;k<n;k++)update(1/60);return(performance.now()-t)/n;},
   render(n){const gl=renderer.getContext(),px=new Uint8Array(4);let s=0;for(let k=0;k<n;k++){const t=performance.now();renderFrame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);s+=performance.now()-t;}return s/n;},
   counts(){renderer.info.autoReset=false;renderer.info.reset();renderFrame();renderer.info.autoReset=true;const m=renderer.info.memory;

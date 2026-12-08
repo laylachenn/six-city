@@ -235,6 +235,8 @@ function streamWork(ms,nearOnly){const t0=performance.now();
     __gs.BCH=save;__gs.LODF=false;
     if(J.i>=V.length){const ms2=meshesOf(J.bch,J.lod===1||J.c.tall);dropCell(J.c);J.c.meshes=ms2;J.c.signs=J.bch.signs||null;J.c.shops=J.bch.shops||null;for(const m of ms2)scene.add(m);J.c.lod=J.lod;STRM.job=null;}}}
 // force: build everything close to (x,z) right now (start-up, teleports); otherwise a few ms of work per frame
+// everything wanted around (x,z) built now, far blocks and landmarks included: the scene as it is once streaming has caught up (perf)
+function streamAll(x,z){streamPlan(x,z);streamWork(1e9);lmTick(x,z,true);}
 function streamTick(x,z,force){
   if(force||hypot(x-STRM.px,z-STRM.pz)>40||++STRM.t%30===0)streamPlan(x,z);
   streamWork(force?1e9:__late.G.running?3:8,force);lmTick(x,z,force);}
@@ -749,4 +751,4 @@ function updateWorldLights(dt){
 }
 
 await stage(.7,'Parking cars');
-export { LM, PROPS, composer, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamTick, updateWorldLights, volsOf };
+export { LM, PROPS, composer, RINKS, SIGCOL, SPOTS, START, STRM, WIND, aoPass, bloom, shafts, bulbMat, cellDist, clockMat, clockT, curbSpot, drawClock, garageSpots, hood, lightState, placeName, poolMat, renderFrame, warmShaders, renderPass, setPR, sigMats, streamAll, streamTick, updateWorldLights, volsOf };

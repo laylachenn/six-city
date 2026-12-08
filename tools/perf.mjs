@@ -4,6 +4,8 @@
 //   npm run perf -- --update  record a new baseline
 //   npm run perf -- --tris    where each spot's triangles go (by pass, then by material)
 //   npm run perf -- --passes  GPU time by pass: shadow map, scene, ambient occlusion, bloom and the other post-processing
+//   npm run perf -- --counts  only what comes out the same on any machine (draw calls, triangles, geometries, textures, programs)
+//   npm run perf -- --software render with SwiftShader, no GPU needed; with --counts, what CI runs (both on when CI is set)
 //   npm run perf -- --headed  watch it run · --only=load,yonge-dundas,casino  run some of it · --stages  load time per stage vs the baseline
 // Load time is the real game (no ?test) from opening the page to the Play button being ready and the menu's first frame on screen
 // (that frame compiles whatever shaders the warm-up missed, so it can freeze the menu), with the browser cache off,
@@ -24,6 +26,8 @@ const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), opt = n
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const TOL = { calls: .15, tris: .15, geos: .15, tex: .15, progs: .15, updateMs: .30 };
 const LOAD_TOL = .25, LOAD_FLOOR = 1000;
+// --counts: no load time and no timings, which only mean something on the machine the baseline came from (CI has no GPU)
+const COUNTS = flag('counts') || !!process.env.CI, SOFTWARE = flag('software') || !!process.env.CI;
 const FLOOR = { calls: 20, tris: 20000, geos: 10, tex: 4, progs: 3, updateMs: .5 }; // ignore changes smaller than this, so tiny scenes don't flap
 
 // [name, query, x, z, yaw, pitch, dist, extra]: street level is dist ~9, aerial (what a helicopter sees) is dist 150+
@@ -77,6 +81,7 @@ async function openGame(browser, port, query) {
 const settle = page => page.evaluate(async () => {
   const P = window.__perf, wait = ms => new Promise(r => setTimeout(r, ms));
   for (let k = 0; k < 4; k++) { window.__step(30); await wait(250); } // let streaming, traffic and people catch up with the teleport
+  P.drain(); window.__step(2); // then finish streaming: a slow machine (software rendering) would otherwise measure a half-built city
 });
 
 async function visit(page, s) {
@@ -105,8 +110,9 @@ async function measure(page, spot) {
   if (extra === 'casino') await page.waitForFunction('window.__perf.IN', { timeout: 15000 });
   await settle(page);
   if (extra === 'casino') await page.evaluate(({ yaw, pitch, dist }) => window.__cam(yaw, pitch, dist), { yaw, pitch, dist });
-  const r = await page.evaluate(async full => {
+  const r = await page.evaluate(async (full, counts) => {
     const P = window.__perf, c = P.counts();
+    if (counts) return c;
     c.updateMs = P.update(300);
     c.renderMs = P.render(30);
     const g = await P.gpu(60); if (g) { c.gpuMs = g.p50; c.gpuP90 = g.p90; }
@@ -116,7 +122,7 @@ async function measure(page, spot) {
     ts.shift(); ts.sort((a, b) => a - b);
     c.frameP50 = ts[ts.length >> 1]; c.frameP95 = ts[Math.floor(ts.length * .95)];
     return c;
-  }, FULL);
+  }, FULL, COUNTS);
   r.where = where;
   if (flag('tris')) r.triBreak = await page.evaluate(() => window.__perf.tris());
   if (flag('passes')) r.passes = await page.evaluate(() => window.__perf.gpuPasses(60));
@@ -157,10 +163,10 @@ async function heapMB(page) {
 
 async function main() {
   if (!CHROME) throw new Error('Chrome not found: set CHROME=/path/to/chrome');
-  const only = opt('only')?.split(','), spots = SPOTS.filter(s => !only || only.includes(s[0])), doLoad = !only || only.includes('load');
+  const only = opt('only')?.split(','), spots = SPOTS.filter(s => !only || only.includes(s[0])), doLoad = !COUNTS && (!only || only.includes('load'));
   const srv = await serve(), port = srv.address().port;
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: !flag('headed'), protocolTimeout: 300000,
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-privileged-webgl-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
+    args: [...(SOFTWARE ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']), '--enable-privileged-webgl-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
   const out = { when: new Date().toISOString(), gpu: '', spots: {}, leak: null };
   try {
     if (doLoad) {
@@ -179,7 +185,7 @@ async function main() {
         process.stdout.write(`  ${s[0].padEnd(16)}`);
         const r = await measure(page, s);
         out.spots[s[0]] = r;
-        console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms${r.gpuMs ? ` · gpu ${r.gpuMs.toFixed(1)}ms (p90 ${r.gpuP90.toFixed(1)})` : ''}${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
+        console.log(`${r.calls} calls · ${fmt('tris', r.tris)} tris · ${r.geos} geos · ${r.tex} tex · ${COUNTS ? '' : `update ${r.updateMs.toFixed(2)}ms · render ${r.renderMs.toFixed(1)}ms`}${r.gpuMs ? ` · gpu ${r.gpuMs.toFixed(1)}ms (p90 ${r.gpuP90.toFixed(1)})` : ''}${FULL ? ` · frame p95 ${r.frameP95.toFixed(1)}ms` : ''}   (${r.where})`);
         if (r.passes) {
           const { total, passes } = r.passes, ms = v => v.toFixed(2).padStart(6) + ' ms', rows = Object.entries(passes);
           const rest = total - rows.reduce((a, [, v]) => a + v, 0);
@@ -231,6 +237,7 @@ async function main() {
     if (grew(L.tex, .05, 4)) fails.push(`leak: textures ${L.tex[0]}→${L.tex[1]} on the second lap`);
     if (grew(L.heapMB, .1, 15)) fails.push(`leak: JS heap ${L.heapMB[0]}→${L.heapMB[1]} MB on the second lap`);
   }
+  if (flag('update') && COUNTS) { console.log('\n--update records timings and load time too: run it without --counts or --software, on the GPU'); process.exit(1); }
   if (flag('update')) {
     const prev = fs.existsSync(BASE) && only ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : { spots: {} };
     for (const k in out.spots) { const { where, frameP50, frameP95, ...rest } = out.spots[k]; prev.spots[k] = rest; }
@@ -238,7 +245,7 @@ async function main() {
     console.log(`\nbaseline written to ${path.relative(ROOT, BASE)}`);
   } else if (fs.existsSync(BASE)) {
     const base = JSON.parse(fs.readFileSync(BASE, 'utf8'));
-    if (out.gpu && base.gpu !== out.gpu) console.log(`  note: baseline was recorded on ${base.gpu}; update and load times may not compare`);
+    if (out.gpu && base.gpu !== out.gpu && !COUNTS) console.log(`  note: baseline was recorded on ${base.gpu}; update and load times may not compare`);
     if (out.load && base.load) {
       const d = out.load.ms - base.load.ms, s = v => (v / 1000).toFixed(1) + 's';
       if (d > Math.max(base.load.ms * LOAD_TOL, LOAD_FLOOR)) {
@@ -252,6 +259,7 @@ async function main() {
       const b = base.spots[name];
       if (!b) { console.log(`  ${name}: not in the baseline (run with --update)`); continue; }
       for (const k in TOL) {
+        if (COUNTS && (k === 'updateMs' || k === 'geos')) continue; // geometries count every upload so far, which depends on how many frames were drawn
         const d = r[k] - b[k];
         if (d > Math.max(b[k] * TOL[k], FLOOR[k])) fails.push(`${name} ${k} ${fmt(k, b[k])} → ${fmt(k, r[k])} (+${Math.round(d / b[k] * 100)}%)`);
         else if (-d > Math.max(b[k] * TOL[k], FLOOR[k])) console.log(`  ${name} ${k} improved ${fmt(k, b[k])} → ${fmt(k, r[k])}: run with --update to lock it in`);

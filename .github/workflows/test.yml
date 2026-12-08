@@ -1,6 +1,8 @@
 # Unit tests and the smoke test on every push. The runners have no GPU, so the smoke test renders in software
 # (tools/smoke.mjs turns --software on when CI is set): small frames, no slow-frame check. It runs in five parallel
 # slices; the 700 m sweep over the whole map (grid) is left to `npm run smoke` on a real GPU, as it takes far too long here.
+# The perf check runs its counts only (tools/perf.mjs --counts, on when CI is set): draw calls, triangles, textures and shader
+# programs at each spot against tests/perf-baseline.json. Load and frame times need the GPU the baseline came from: `npm run perf`.
 name: test
 on:
   push:
@@ -38,5 +40,17 @@ jobs:
         with: { node-version: 20, cache: npm }
       - run: npm ci
       - run: npm run smoke -- --only=${{ matrix.only }}
+        env:
+          CHROME: /usr/bin/google-chrome
+
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run perf
         env:
           CHROME: /usr/bin/google-chrome
