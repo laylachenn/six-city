@@ -1,4 +1,6 @@
-// Builds assets/toronto.json from the raw OpenStreetMap extracts in assets/osm/.
+// Builds the map from the raw OpenStreetMap extracts in assets/osm/: assets/toronto.bin, which the game loads (the JSON packed
+// by src/mapcodec.js and gzipped, ~3 MB), and assets/toronto.json, the same as plain JSON (~32 MB, not in git) for
+// tools/roof-colours.py and for reading.
 // Map data © OpenStreetMap contributors, ODbL 1.0 — https://www.openstreetmap.org/copyright
 // usage: node tools/build-map.mjs
 // inputs: the OSM extracts (tools/fetch-north.mjs, fetch-shops.mjs, fetch-detail.mjs), the city's 3D Massing (tools/fetch-massing.mjs)
@@ -6,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OSM = path.join(ROOT, 'assets/osm');
@@ -22,6 +25,7 @@ const read = (f, nf) => {
 
 // ---- projection: local metres, rotated 17.2° so the downtown street grid is axis-aligned (x = east-ish, z = south-ish)
 import { LAT0, LON0, proj, ZONES, CORRIDOR } from './zones.mjs';
+import { pack } from '../src/mapcodec.js';
 
 const PLAY = CORRIDOR;                                            // drivable / walkable area: the districts + the arterials between them
 const SCENE = { x0: -3000, x1: 3100, z0: -3200, z1: 3600 };      // rendered scenery around downtown
@@ -721,5 +725,6 @@ const out = {
   lots, playgrounds, dogParks, tracks, pools, paths, trees, bikeDocks, subway,
 };
 fs.writeFileSync(path.join(ROOT, 'assets/toronto.json'), JSON.stringify(out));
+fs.writeFileSync(path.join(ROOT, 'assets/toronto.bin'), zlib.gzipSync(pack(out), { level: 9 }));
 const playVols = vols.filter(v => inBox(centroid(v.p), PLAY)).length;
-console.log({ nodes: nodes.length, edges: edges.length, aiEdges: edges.filter(e => e.ai).length, tramEdges: edges.filter(e => e.tram).length, sceneRoads: sceneRoads.length, tram: tram.length, gardiner: gardiner.length, rail: rail.length, platforms: platforms.length, plazas: plazas.length, green: green.length, railLand: railLand.length, islands: islands.length, shore: shore.length, basins: basins.length, vols: vols.length, playVols, solids: solids.length, landmarks: Object.keys(lm), sizeMB: (fs.statSync(path.join(ROOT, 'assets/toronto.json')).size / 1e6).toFixed(2) });
+console.log({ nodes: nodes.length, edges: edges.length, aiEdges: edges.filter(e => e.ai).length, tramEdges: edges.filter(e => e.tram).length, sceneRoads: sceneRoads.length, tram: tram.length, gardiner: gardiner.length, rail: rail.length, platforms: platforms.length, plazas: plazas.length, green: green.length, railLand: railLand.length, islands: islands.length, shore: shore.length, basins: basins.length, vols: vols.length, playVols, solids: solids.length, landmarks: Object.keys(lm), sizeMB: (fs.statSync(path.join(ROOT, 'assets/toronto.json')).size / 1e6).toFixed(2), binMB: (fs.statSync(path.join(ROOT, 'assets/toronto.bin')).size / 1e6).toFixed(2) });

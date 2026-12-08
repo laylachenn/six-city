@@ -5,6 +5,9 @@ assets/quaternius/
 node_modules/
 .vercel
 
+# the map as plain JSON (~32 MB), written next to assets/toronto.bin by tools/build-map.mjs for tools/roof-colours.py and for reading
+assets/toronto.json
+
 # raw corridor extracts (~170 MB): re-download with node tools/fetch-north.mjs buildings_corridor0 ... buildings_corridor5
 assets/osm/north/buildings_corridor*.json
 

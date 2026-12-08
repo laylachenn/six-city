@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { __gs, __late } from './shared.js';
 import { startFacades } from '../facades.js';
+import { unpack } from '../mapcodec.js';
 
 const GFX=(()=>{const m=location.search.match(/gfx=(\w+)/);if(m)return m[1];try{return localStorage.getItem('sixcity-gfx')||'classic';}catch(e){return 'classic';}})();
 // the building facade textures start drawing in background workers now, while everything else downloads and builds (src/facades.js)
@@ -28,8 +29,11 @@ async function stage(p,label){window.__boot?.(p,label);if(!document.hidden)await
 await stage(.08,'Fetching the map');
 
 /* ============================== map data (OpenStreetMap, ODbL) ============================== */
+// assets/toronto.bin is the map JSON packed by src/mapcodec.js and gzipped (tools/build-map.mjs). A server that sent it with
+// Content-Encoding: gzip has already unzipped it, so look at the first bytes before unzipping
+const gunzip=async b=>b[0]===0x1f&&b[1]===0x8b?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):b;
 let MAP;
-try{const r=await fetch('assets/toronto.json');if(!r.ok)throw new Error(r.status);MAP=await r.json();}
+try{const r=await fetch('assets/toronto.bin');if(!r.ok)throw new Error(r.status);MAP=unpack(await gunzip(new Uint8Array(await r.arrayBuffer())));}
 catch(e){$('err').textContent='Could not load the Toronto map data. Start the local server in the game folder (python3 -m http.server 8765) and open http://127.0.0.1:8765';throw e;}
 const PLAY=MAP.play, CURB=0, NODES=MAP.nodes, EDGES=MAP.edges;
 __gs.IN=null; // the interior you're in (see interiors)
