@@ -41,7 +41,7 @@ function routeThrough(stops){ // checkpoints along real streets between the give
 const ST={
   car:(text)=>({text:()=>text,tick:()=>!!G.car&&!G.car.T.tram}),
   foot:(text)=>({text:()=>text,tick:()=>!G.car}),
-  go:(pt,r,text,o={})=>({text:()=>text,init(M){if(o.time)M.timer=o.time;},target:()=>pt,needCar:!!o.useCar,meet:o.meet,
+  go:(pt,r,text,o={})=>({text:()=>text,init(M){if(o.time)M.timer=o.time;},target:()=>pt,needCar:!!o.useCar,meet:o.meet,board:o.board,
     tick(M){if(o.useCar&&G.car!==M.refs.car)return false;if(o.car&&!G.car)return false;if(o.foot&&G.car)return false;return hypot(__gs.FX-pt[0],__gs.FZ-pt[1])<r;}}),
   steal:(spawn,text,o={})=>({text:()=>text,init(M){M.refs.car=spawn();if(o.time)M.timer=o.time;},target:M=>[M.refs.car.x,M.refs.car.z],
     tick(M){const c=M.refs.car;if(c.hp<=0)return 'fail:The car was wrecked';if(G.car===c){if(o.heat)G.heat=max(G.heat,o.heat+.2);return true;}return false;}}),
@@ -78,7 +78,7 @@ Object.assign(ST,{
   smash:(n,secs,text)=>({init(M){M.timer=secs;},text:()=>`${text} (${__gs.IN?__gs.IN.cases.filter(c=>c.broken).length:0}/${n})`,
     target:()=>{if(!__gs.IN)return null;const c=__gs.IN.cases.find(c=>!c.broken);return c?[c.x,c.z]:null;},tick:()=>__gs.IN?__gs.IN.cases.filter(c=>c.broken).length>=n:'fail:You left the store'}),
   leave:(text)=>({text:()=>text,target:()=>__gs.IN?__gs.IN.spots.exit:null,tick:()=>!__gs.IN}),
-  pay:(pt,cost,text)=>({text:()=>G.cash>=cost?`${text} — $${cost.toLocaleString()}`:`${text} — you need $${cost.toLocaleString()}`,target:()=>pt,
+  pay:(pt,cost,text,o={})=>({meet:o.meet,text:()=>G.cash>=cost?`${text} — $${cost.toLocaleString()}`:`${text} — you need $${cost.toLocaleString()}`,target:()=>pt,
     tick(){if(!G.car&&hypot(__gs.FX-pt[0],__gs.FZ-pt[1])<4&&G.cash>=cost){G.cash-=cost;flash('-$'+cost.toLocaleString(),1.6);return true;}return false;}}),
 });
 const vaultOpen=()=>{if(__gs.IN&&__gs.IN.vault){__gs.IN.vault.opening=true;__late.solDel(__gs.IN.vault.sol);}};
@@ -88,7 +88,7 @@ PLACES.distillery=ptW(1745,700);PLACES.chinatown=ptP(-1110,-430);PLACES.portland
 const MISSIONS=[
   {id:'r1',giver:'R',title:'Welcome to the Six',area:'Kensington Market',pay:500,desc:'Rosie\'s cousin is in town. Pick him up at Union Station and bring him home.',steps:[
     ST.car('Rosie needs a ride. Get a car (press F next to one)'),
-    done(ST.go(PLACES.union,11,'Pick up Rosie\'s cousin Jay at Union Station',{car:true,time:200}),'Jay hopped in'),
+    done(ST.go(PLACES.union,11,'Pick up Rosie\'s cousin Jay at Union Station',{car:true,time:200,meet:'J',board:true}),'Jay hopped in'),
     ST.go(PLACES.kensington,12,'Drive Jay home to Kensington Market',{car:true,time:180})]},
   {id:'r2',giver:'R',title:'Hot Wheels',area:'Rogers Centre',pay:1500,desc:'A collector wants the red supercar parked by the Rogers Centre. Deliver it in one piece.',steps:[
     ST.steal(parkedAt(-700,1000,4,0xd0101e),'Steal the red supercar parked by the Rogers Centre'),
@@ -128,12 +128,12 @@ const MISSIONS=[
     ST.goDoor('rom',10,'Go to the Royal Ontario Museum on Bloor St'),ST.goIn('rom','Walk in like a tourist (E at the yellow door)'),
     done(ST.inspot('gem',2.6,3,'Photograph the Ontario Sapphire (stand by its case)'),'Photos sent to The Architect'),ST.leave('Leave the museum')]},
   {id:'p4b',giver:'H',prep:'h4',after:'h1',title:'Thermal Lance',area:'Distillery District',pay:0,desc:'The sapphire\'s case is armoured glass. Buy a thermal lance from a contact in the Distillery District.',steps:[
-    ST.pay(PLACES.distillery,3000,'Buy the thermal lance in the Distillery District'),ST.car('Get a car'),ST.go(PLACES.hideout,10,'Stash it at the hideout',{car:true})]},
+    ST.pay(PLACES.distillery,3000,'Buy the thermal lance in the Distillery District',{meet:'*'}),ST.car('Get a car'),ST.go(PLACES.hideout,10,'Stash it at the hideout',{car:true})]},
   {id:'h4',giver:'H',heist:true,after:['p4a','p4b'],hours:[22,5],night:true,title:'The Crystal Job',area:'Royal Ontario Museum',pay:30000,alarmStars:4,
     desc:'After closing, break into the ROM, cut open the case and take the 563-carat Ontario Sapphire. A fence in Chinatown is waiting.',steps:[
     ST.car('Get a car'),ST.goDoor('rom',14,'Drive to the ROM',{car:true}),ST.goIn('rom','Slip inside (E at the yellow door)'),
     done(ST.inspot('gem',2.2,10,'Cut through the case with the lance',{stars:4,alarmMsg:'MUSEUM ALARM!',done:M=>{if(__gs.IN&&__gs.IN.gem){__gs.IN.gem.visible=false;__gs.IN.gem=null;}M.take=(M.take||0)+35000;}}),'GOT THE SAPPHIRE'),
-    ST.leave('Get out of the museum'),ST.car('Get in a car'),ST.escape(4,'Lose the cops'),ST.go(PLACES.chinatown,10,'Sell the sapphire to the fence in Chinatown',{car:true})]},
+    ST.leave('Get out of the museum'),ST.car('Get in a car'),ST.escape(4,'Lose the cops'),ST.go(PLACES.chinatown,10,'Sell the sapphire to the fence in Chinatown',{car:true,meet:'*'})]},
   {id:'p5a',giver:'H',prep:'h5',after:['h1','h3'],hours:[9,17],title:'Inside Man',area:'King & Bay',pay:1000,desc:'Walk into the Bay Street Reserve as a customer, chat up a teller and get a look at the main vault.',steps:[
     ST.goDoor('bayst',10,'Go to the Bay Street Reserve at King & Bay'),ST.goIn('bayst','Walk in (E at the yellow door)'),
     ST.inspot('teller',2.4,3,'Talk to a teller (stand at the counter)'),done(ST.inspot('vaultdoor',3.2,3,'Get a look at the vault door down the back hall'),'You know the layout'),ST.leave('Walk out casually')]},

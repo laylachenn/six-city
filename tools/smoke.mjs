@@ -16,6 +16,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), opt = n => argv.find(a => a.startsWith('--' + n + '='))?.split('=')[1];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const FRAME_MS = 1000, GRID = 700, HOME = [360, -377];
+// a step's text that sends you to a person: someone has to be standing there (the step's meet)
+const SENDS_TO = /\b(to|find|meet|pick up|check in with)\s+(the\s+)?(Rosie|Dez|Architect|Nadia|Jay|Rosie's cousin|fence|contact|reporter|buyer|client)\b/i;
 // --software (on by default in CI, which has no GPU): render with SwiftShader and report the longest frame instead of failing on it
 const SOFTWARE = flag('software') || !!process.env.CI;
 
@@ -136,6 +138,10 @@ async function main() {
         try { await page.waitForFunction('window.__IN()', { timeout: SOFTWARE ? 30000 : 4000, polling: 50 }); } catch { fail('door', "didn't get inside"); continue; }
         await run(id, () => {}, 60); await ev(() => { if (window.__IN()) window.__exit(); });
       }
+      // the staff and customers inside are borrowed from the street crowd: after all those doors, they're all back out
+      item = '';
+      const gone = await ev(() => window.__peds.filter((p, k) => k > 0 && !p.copPed && p.hidden).length);
+      if (gone) fail('crowd', `${gone} pedestrians never came back out of the interiors`);
       await reset(); done(t, doors.length);
     }
     if (want('missions')) {
@@ -167,13 +173,26 @@ async function main() {
       const t = start('finish'); await setPhase('finish'); console.log('');
       const trace = opt('trace');
       const list = (await ev(() => window.__dbg.MISSIONS.map(m => [m.id, m.title]))).filter(([id]) => !trace || trace.split(',').includes(id));
-      const res = { passed: 0, failed: [], stuck: [] };
+      const res = { passed: 0, failed: [], stuck: [] }, meetFails = [];
       for (const [id, title] of list) {
         item = id;
         const before = await ev(id => { window.__G.note = ''; window.__G.cash = Math.max(window.__G.cash, 50000); window.__mission(id); const M = window.__ms(); return { cash: window.__G.cash, started: !!M }; }, id);
         if (!before.started) { res.failed.push(`${id} (${title}): didn't start`); continue; }
-        let last = '', same = 0, st = null, it = 0;
+        let last = '', same = 0, st = null, it = 0, seen = '';
         for (; it < 150; it++) {
+          // a step that sends you to someone: they're there. The autopilot lands right on the target, which can't tell,
+          // so walk up from 45 m out first, the way a player arrives, and look for them by the target
+          const m = await ev(() => window.__meet());
+          if (m && `${m.id}:${m.i}` !== seen) {
+            seen = `${m.id}:${m.i}`;
+            if (!m.meet && SENDS_TO.test(m.text)) meetFails.push(`${m.id} step ${m.i} "${m.text}": names someone, but nobody waits there (no meet)`);
+            else if (m.meet && m.t && !(await ev(() => window.__IN()))) {
+              await ev(t => { window.__tp(t[0] + 45, t[1], 0, .22, 9); }, m.t); await ev(() => window.__sim(60));
+              const w = await ev(() => window.__meet());
+              const near = w && w.ped ? Math.hypot(w.ped.x - m.t[0], w.ped.z - m.t[1]) : Infinity;
+              if (near >= 12) meetFails.push(`${m.id} step ${m.i} "${m.text}": nobody waiting (${w && w.ped ? `${near | 0} m off` : 'no one cast'})`);
+            }
+          }
           st = await ev(() => window.__auto());
           if (trace) console.log(`        ${it} ${st.act || 'done'} · ${(st.text || '').slice(0, 80)} · ${await ev(() => { const P = window.__dbg.player, c = window.__G.car; return `at ${P.x | 0},${P.z | 0}${c ? ' in ' + c.T.name + ' v' + Math.hypot(c.vx, c.vz).toFixed(1) : ''}${window.__IN() ? ' inside' : ''}`; })}`);
           if (st.done) break;
@@ -193,6 +212,7 @@ async function main() {
       item = '';
       process.stdout.write(`  ${'finish'.padEnd(11)}`); done(t, list.length);
       console.log(`              passed ${res.passed}/${list.length}${res.failed.length ? ` · failed ${res.failed.length}` : ''}${res.stuck.length ? ` · stuck ${res.stuck.length}` : ''}`);
+      for (const f of meetFails) { console.log(`      ✗ ${f}`); fails.push(`finish · ${f}`); }
     }
     if (want('vehicles')) {
       const t = start('vehicles'); await setPhase('vehicles');

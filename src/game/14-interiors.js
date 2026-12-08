@@ -725,7 +725,9 @@ function exitInterior(now){
   if(!__gs.IN)return;__late.closeGame(true);const d=__gs.IN.door,I=__gs.IN,go=()=>{
     scene.remove(I.g);I.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const t of I.tmp)t.dispose();solClear();
     if(I.fog0){scene.fog.color.setHex(I.fog0[0]);scene.fog.density=I.fog0[1];}hemi.groundColor.setHex(0x3a332b);
-    __gs.IN=null;freeInPeds();player.x=d.at[0]+d.n[0]*1.2;player.z=d.at[1]+d.n[1]*1.2;player.y=0;player.vy=0;__gs.FX=player.x;__gs.FZ=player.z;player.th=atan2(d.n[0],d.n[1]);__gs.camYaw=player.th;__late.camT.set(__gs.FX,1.6,__gs.FZ);streamTick(__gs.FX,__gs.FZ,true);
+    __gs.IN=null;player.x=d.at[0]+d.n[0]*1.2;player.z=d.at[1]+d.n[1]*1.2;player.y=0;player.vy=0;__gs.FX=player.x;__gs.FZ=player.z;
+    freeInPeds(); // after you're back at the door: they're placed on the streets around you (from inside, there are none, and they'd be gone for good)
+    player.th=atan2(d.n[0],d.n[1]);__gs.camYaw=player.th;__late.camT.set(__gs.FX,1.6,__gs.FZ);streamTick(__gs.FX,__gs.FZ,true);
     if(I.alarm){G.heat=max(G.heat,(I.stars||2)+.2);G.evade=0;}};
   if(now){go();return;}if(G.busy)return;G.busy=true;$('fade').style.opacity=1;setTimeout(()=>{go();$('fade').style.opacity=0;G.busy=false;},650);}
 

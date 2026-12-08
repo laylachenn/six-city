@@ -6,7 +6,7 @@ import { $, TEST, abs, atan2, camera, clamp, cos, groundH, hypot, max, min, rpic
 import { dome } from './02-sky.js';
 import { nearestEdge, solidAt, walkable } from './04-world.js';
 import { LM, curbSpot, streamTick } from './05-landmarks.js';
-import { attachPed, peds } from './07-people.js';
+import { attachPed, peds, placePed } from './07-people.js';
 import { G, flash, player } from './08-input.js';
 import { wClear } from './10-police.js';
 import { RBS, dressPed, useRigs } from './09-characters.js';
@@ -30,6 +30,7 @@ const CAST={
   D:{name:'Dez',css:'#ffa23a',look:{male:true,tone:0,tint:.95,skin:0x7c5236,shirt:0xefe4d2,jacket:0xc76b3a,pants:0x2a2a2c,hairC:0x1a1410,hair:0,beard:true,acc:0xffffff,shoe:0x1b1b1f,sleeve:.55}},
   H:{name:'The Architect',css:'#ffd23f',look:{male:false,tone:1,tint:1.12,skin:0xf1c7a4,shirt:0x1c1c1e,jacket:0x2b2f3a,pants:0x1a1a1a,hairC:0xcfcfd4,hair:1,acc:0xffd23f,shoe:0x1b1b1f,sleeve:.97}},
   V:{name:'Marcus Vale',css:'#c9ced6',look:{male:true,tone:1,tint:1.05,skin:0xe8bf9c,shirt:0xf4f4f6,jacket:0x2c2f36,pants:0x2c2f36,hairC:0x9a9590,hair:0,acc:0xb08a3a,shoe:0x121214,sleeve:.97}},
+  J:{name:'Jay',css:'#ff6fae',look:{male:true,tone:1,tint:1,skin:0xc98f68,shirt:0xf2c94c,jacket:null,pants:0x4a5a78,hairC:0x2a1a12,hair:1,acc:0xf2a6c2,shoe:0xf4f4f4,sleeve:.55}},
   N:{name:'Nadia Brooks',css:'#7fd0ff',look:{male:false,tone:0,tint:.82,skin:0x5a3a26,shirt:0xd9d9d9,jacket:0x9c2f2f,pants:0x3b4a66,hairC:0x141010,hair:2,acc:0xffffff,shoe:0x1b1b1f,sleeve:.97}},
 };
 
@@ -48,7 +49,7 @@ MISSIONS.push(
     ST.chase(()=>spawnFlee(2,0x111214,15,110,'black SUV'),'Run Vale\'s black SUV off the road'),
     done(ST.grab('Get out and grab the ledger'),'GOT THE LEDGER'),
     ST.car('Get in a car'),ST.escape(4,'Lose the cops'),
-    ST.go(PLACES.oldcity,5,'Bring the ledger to Nadia Brooks at Old City Hall (on foot)',{foot:true})]});
+    ST.go(PLACES.oldcity,5,'Bring the ledger to Nadia Brooks at Old City Hall (on foot)',{foot:true,meet:'N'})]});
 
 // --- chapter 6: steps of its own. A fight sends waves of a crew at a spot (the turf code runs it), the rest is the Island.
 PLACES.casino=__late.DOOR&&__late.DOOR.casino?__late.DOOR.casino.at:ptW(-878,1103);
@@ -165,11 +166,31 @@ function giverSpot(g){if(!g.spot){const r=nearestEdge(g.at[0],g.at[1],60);let tx
   g.spot={x,z,th:atan2(-tx,-tz)};}return g.spot;}
 function stepGivers(){
   if(G.frame%15)return;
+  stepMeet();
   for(const k in GIVERS){const g=GIVERS[k],d=hypot(__gs.FX-g.at[0],__gs.FZ-g.at[1]),p=g.ped;
     const step=MS&&MS.def.steps[MS.i],want=(!__gs.IN||__gs.IN.real)&&d<90&&(!!nextFor(k)||(!!MS&&(MS.def.giver===k||(step&&step.meet===k))));
     if(p&&(!want||p.state==='dead'||p.state==='down'||!p.actor)){releasePed(p);g.ped=null;continue;}
     // they don't pop in where you can see it, but someone who arrives right on the spot (a teleport) still finds them
     if(want&&!p){const s=giverSpot(g);if(d>18||!onScreen(s.x,s.z)){const q=castPed(k,s.x,s.z,s.th);if(q){q.actor.look=player;q.giverKey=k;g.ped=q;}}}}}
+// someone a step sends you to who isn't one of the three givers (Nadia at Old City Hall, Jay at Union, the fence, the lance
+// contact) waits on the sidewalk by its target while you're on that step: a cast key wears that look, '*' is someone from the crowd.
+// When the step is over they stay put until you look away or leave, or, with board, get into your car if you're right there.
+const MEET={ped:null,step:null,key:null};
+function dropMeet(){const p=MEET.ped;MEET.ped=MEET.step=MEET.key=null;if(!p)return;
+  if(p.hidden){releasePed(p);if(placePed(p,60,160))p.hidden=false;}else releasePed(p);}
+function stepMeet(){
+  const st=MS&&MS.def.steps[MS.i],k=st&&st.meet&&!GIVERS[st.meet]?st.meet:null,p=MEET.ped;
+  if(p&&(p.state==='dead'||p.state==='down'||!p.actor)){dropMeet();return;}
+  if(p&&MEET.step!==st){
+    if(MEET.step.board&&!p.hidden&&G.car&&hypot(p.x-G.car.x,p.z-G.car.z)<16)p.hidden=true; // got in
+    if(p.hidden||hypot(__gs.FX-p.x,__gs.FZ-p.z)>60||!onScreen(p.x,p.z))dropMeet();
+    return;}
+  if(!k||p||__gs.IN)return;
+  const t=st.target?st.target(MS):null;if(!t||hypot(__gs.FX-t[0],__gs.FZ-t[1])>90)return;
+  const s=curbSpot(t[0],t[1],'walk');if(!s||(hypot(__gs.FX-s.x,__gs.FZ-s.z)<18&&onScreen(s.x,s.z)))return;
+  const q=k==='*'?grabPed(null,s.x,s.z):castPed(k,s.x,s.z,s.th);if(!q)return;
+  if(k==='*'){q.actor={x:s.x,z:s.z,th:s.th,look:null};q.x=s.x;q.z=s.z;q.y=groundH(s.x,s.z);q.th=s.th;q.state='walk';q.vx=q.vz=0;q.amp=0;}
+  q.actor.look=player;MEET.ped=q;MEET.step=st;MEET.key=k;}
 const _gv=new THREE.Vector3();
 function onScreen(x,z){_gv.set(x,groundH(x,z)+1,z).project(camera);return _gv.z<1&&abs(_gv.x)<1.1&&abs(_gv.y)<1.1;}
 const GIVER_IDLE={
@@ -199,6 +220,7 @@ function stageMeet(S){const who=S.who,g=GIVERS[who],at=S.at?S.at():g.at;
   __late.offWater();if(G.car){const c=G.car,s=curbSpot(at[0],at[1],'park');c.vx=c.vz=c.w=c.speed=0;c.mode='parked';if(s){c.x=s.x;c.z=s.z;c.th=s.th;}G.car=null;}
   player.hidden=false;player.x=P.x;player.z=P.z;player.y=groundH(P.x,P.z);player.vy=0;player.amp=0;player.th=atan2(A.x-P.x,A.z-P.z);__gs.FX=P.x;__gs.FZ=P.z;
   let p=g&&g.ped&&g.ped.actor?g.ped:null;
+  if(!p&&MEET.ped&&MEET.key===who&&MEET.ped.actor&&!MEET.ped.hidden){p=MEET.ped;MEET.ped=MEET.step=MEET.key=null;CUT.actors.push(p);} // Nadia, already waiting
   if(!p){p=castPed(who,A.x,A.z,0);if(p&&g){p.giverKey=who;g.ped=p;}else if(p)CUT.actors.push(p);}
   if(p){Object.assign(p.actor,{x:A.x,z:A.z,look:player});p.x=A.x;p.z=A.z;p.y=groundH(A.x,A.z);p.th=atan2(P.x-A.x,P.z-A.z);p.amp=0;}
   CUT.st={A,P,nx,nz};}
@@ -466,6 +488,10 @@ const SCENES={
     {card:['THE END','Six City','The city is still yours. Every job can be replayed from the board (J).'],solid:true,dur:6.5}]},
 };
 if(TEST){window.__scenes=()=>Object.keys(SCENES);window.__endCut=endCut;}
+// the step you're on and who's waiting for you at it: theirs is the giver's ped for R, D and H, the meet ped for anyone else
+if(TEST)window.__meet=()=>{const st=MS&&MS.def.steps[MS.i];if(!st)return null;let t=null;try{t=st.target?st.target(MS):null;}catch(e){}
+  const k=st.meet||null,p=k&&(GIVERS[k]?GIVERS[k].ped:MEET.key===k&&MEET.step===st?MEET.ped:null);
+  return{id:MS.def.id,i:MS.i,text:String(st.text?st.text(MS):''),meet:k,t,ped:p&&!p.hidden?{x:p.x,z:p.z}:null};};
 if(TEST){window.__cut=id=>playCut(id);window.__CUT=()=>CUT&&{id:CUT.id,i:CUT.i,line:cutTxt.textContent,cam:camera.position.toArray().map(v=>+v.toFixed(1))};window.__cutNext=()=>cutNext();window.__story=()=>storyObjective();window.__jet=()=>({jet:!!JET,vale:VALE&&{x:VALE.x|0,z:VALE.z|0,state:VALE.state}});}
 
 export { CUT, giverChat, releasePed, stepCut, stepCutPend, stepGivers };
