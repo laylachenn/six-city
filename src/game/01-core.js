@@ -33,8 +33,31 @@ await stage(.08,'Fetching the map');
 // Content-Encoding: gzip has already unzipped it, so look at the first bytes before unzipping
 const gunzip=async b=>b[0]===0x1f&&b[1]===0x8b?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):b;
 let MAP;
+// assets/bake.bin (tools/bake.mjs): the answers to slow tests in some build steps, worked out ahead of time. Optional: without it, or when it was
+// baked for another map, every step tests here as usual. ?bake runs every test and keeps the answers in window.__bake
+const QS=new URLSearchParams(location.search),BAKING=QS.has('bake'),BAKECHECK=QS.has('bakecheck'); // ?bakecheck: build every step here and compare it with the bake (tools/bake.mjs --check)
+const bakeLoad=BAKING?Promise.resolve(null):fetch('assets/bake.bin').then(async r=>r.ok?unpack(await gunzip(new Uint8Array(await r.arrayBuffer()))):null).catch(()=>null);
 try{const r=await fetch('assets/toronto.bin');if(!r.ok)throw new Error(r.status);MAP=unpack(await gunzip(new Uint8Array(await r.arrayBuffer())));}
 catch(e){$('err').textContent='Could not load the Toronto map data. Start the local server in the game folder (python3 -m http.server 8765) and open http://127.0.0.1:8765';throw e;}
+let BAKE=await bakeLoad;
+if(BAKE&&BAKE.map!==MAP.id){console.warn('assets/bake.bin is for another map: building everything here (run node tools/bake.mjs)');BAKE=null;}
+if(BAKING)window.__bake={map:MAP.id,steps:{}};
+if(BAKECHECK)window.__bakeCheck={};
+// A build step whose slow checks can come from the bake. run(T) is the step itself; every slow yes/no test in it goes through
+// T(()=>test). Building here, T runs the test (and ?bake keeps the answers); from the bake, T hands back the baked answers in
+// order, so the step makes the same things (same random draws, same collision circles) without testing. v: bump it whenever the
+// tests a step makes change (which, how many or in what order), so an old bake is not used
+const BAKE_MS=window.__bakeMs={}; // how long each step took at this load
+function bakeStep(name,v,run){const t0=performance.now();try{bakeStep1(name,v,run);}finally{BAKE_MS[name]=performance.now()-t0;}}
+function bakeStep1(name,v,run){
+  const b=BAKE&&BAKE.steps[name];
+  if(b&&b.v===v&&!BAKECHECK){ // the answers, 7 to a number (small numbers pack best)
+    const W=b.bits;let i=0,used=0;run(()=>{const w=W[(i/7)|0],r=((w>>(i%7))&1)===1;i++;used++;return r;});
+    if(used!==b.n)console.warn(`bake step '${name}' read ${used} answers, ${b.n} baked`);return;}
+  if(BAKE&&!BAKECHECK)console.warn(`assets/bake.bin has no '${name}' v${v}: building it here (run node tools/bake.mjs)`);
+  const W=[];let n=0;run(f=>{const r=!!f();if(n%7===0)W.push(0);if(r)W[W.length-1]|=1<<(n%7);n++;return r;});
+  if(BAKING)window.__bake.steps[name]={v,n,bits:W};
+  if(BAKECHECK)window.__bakeCheck[name]=!b?'not in the bake':b.v!==v?`baked as v${b.v}, the code is v${v}`:b.n!==n||JSON.stringify(b.bits)!==JSON.stringify(W)?'the answers differ from the bake':'ok';}
 const PLAY=MAP.play, CURB=0, NODES=MAP.nodes, EDGES=MAP.edges;
 __gs.IN=null; // the interior you're in (see interiors)
 __gs.ISLE_ON=false; // set once the island grid exists (the islands' ground is 45 cm up, like their mesh)
@@ -159,4 +182,4 @@ function realGround(mat,id,str,paintAware,lum){if(!REAL||!RT[id])return mat;cons
   mat.customProgramCacheKey=()=>'rg'+id+(paintAware?1:0)+(lum?1:0)+(prev.toString().length);return mat;}
 const realTex=(id,repeat,k='diff')=>{const t=RT[id][k].clone();t.needsUpdate=true;t.repeat.set(repeat,repeat);return t;};
 
-export { $, ATM, C3, CURB, EDGES, FACADES, GFX, MAP, MAXANISO, N8AOPass, NODES, PI, PLAY, QUAL, R, REAL, REAL_SIZE, RT, TEST, abs, atan2, camera, canvas, ceil, clamp, cos, cv, exp, floor, groundH, hypot, lerp, max, menuShow, min, mkRng, pick, realGround, realTex, realWall, renderer, ri, rnd, round, rpick, rr, scene, sign, sin, smooth, sqrt, stage, wrap };
+export { $, ATM, BAKING, C3, bakeStep, CURB, EDGES, FACADES, GFX, MAP, MAXANISO, N8AOPass, NODES, PI, PLAY, QUAL, R, REAL, REAL_SIZE, RT, TEST, abs, atan2, camera, canvas, ceil, clamp, cos, cv, exp, floor, groundH, hypot, lerp, max, menuShow, min, mkRng, pick, realGround, realTex, realWall, renderer, ri, rnd, round, rpick, rr, scene, sign, sin, smooth, sqrt, stage, wrap };

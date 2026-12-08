@@ -9,7 +9,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { __gs, __late, later } from './shared.js';
 import * as CU from '../custody.js';
-import { ATM, C3, EDGES, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
+import { ATM, C3, EDGES, bakeStep, MAP, N8AOPass, NODES, PI, R, REAL, RT, abs, atan2, camera, ceil, clamp, cos, cv, floor, hypot, lerp, max, min, mkRng, realTex, renderer, round, rr, scene, sin, smooth, sqrt, stage } from './01-core.js';
 import { WX, night, sinE, skyU } from './02-sky.js';
 import { noiseTexture, radialTexture, speckle } from './03-textures.js';
 import { CULL, shadowOnly, FTILE, GB, MeshBag, PV, SIGNMATS, STY, UP, WHITE, YAX, _lp, addCircle, addDecal, addVol, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, decalMat, edgePt, facMats, facVar, flat, grassTex, hsh, inPoly, lmMats, lmMeshes, mat4, pm4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, plainMat, polyArea, polyCen, polyInto, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt } from './04-world.js';
@@ -532,26 +532,29 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a),r2
     chunkedInstanced(variants[vi].bs,barkSh,at,true,TREE_NEAR);chunkedInstanced(variants[vi].ls,leafSh,at,true,TREE_NEAR);}
 }
 /* --- street furniture, trees and signals --- */
-const trunkM=[],lampItems=[],bulbM=[],poolM=[],binM=[],hydM=[],TREES=[];
+const trunkM=[],lampItems=[],bulbM=[],poolM=[],binM=[],hydM=[],TREES=[],islandTrees=[];
 const okSpot=(x,z)=>walkable(x,z)&&!solidAt(x,1,z);
+// where the street trees, lamps, hydrants, bins and park trees go. The spot tests (on the sidewalk? clear of buildings?) are most of
+// the time here, so their answers come from assets/bake.bin when it has them (bakeStep in 01-core.js, tools/bake.mjs)
+bakeStep('furniture',1,T=>{
 for(const e of EDGES){
   if(!e.ai||e.c==='living_street')continue;const A=NODES[e.a],B=NODES[e.b],s0=A.trim+5,s1=e.L-B.trim-5;if(s1<s0)continue;
   for(const sd of[1,-1]){let alt=(e.a*7+(sd>0?1:0))%2;
-    for(let s=s0+rr(0,6);s<s1;s+=rr(9,15)){if(R()<.32)continue;edgePt(e,s,_lp);const off=(e.hw+1.4)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;TREES.push({x,z,s:rr(.8,1.15)});addCircle(x,z,.3);}
-    for(let s=s0+(alt?16:0);s<s1;s+=34){edgePt(e,s,_lp);const off=(e.hw+.6)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
+    for(let s=s0+rr(0,6);s<s1;s+=rr(9,15)){if(R()<.32)continue;edgePt(e,s,_lp);const off=(e.hw+1.4)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!T(()=>okSpot(x,z)))continue;TREES.push({x,z,s:rr(.8,1.15)});addCircle(x,z,.3);}
+    for(let s=s0+(alt?16:0);s<s1;s+=34){edgePt(e,s,_lp);const off=(e.hw+.6)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!T(()=>okSpot(x,z)))continue;
       const dx=_lp.tz*sd,dz=-_lp.tx*sd,ry=atan2(dx,dz);lampItems.push({x,z,m:pm4(x,0,z,ry)});bulbM.push({x,z,m:pm4(x+dx*2.1,7.28,z+dz*2.1,ry)});poolM.push({x,z,m:pm4(x+dx*2.1,.05,z+dz*2.1,0,20,1,20)});addCircle(x,z,.2);}
-    for(let s=s0+rr(10,60);s<s1;s+=rr(90,140)){edgePt(e,s,_lp);const off=(e.hw+.9)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!okSpot(x,z))continue;
+    for(let s=s0+rr(10,60);s<s1;s+=rr(90,140)){edgePt(e,s,_lp);const off=(e.hw+.9)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;if(!T(()=>okSpot(x,z)))continue;
       if(R()<.5){hydM.push({x,z,m:pm4(x,0,z,R()*6)});addCircle(x,z,.2);}else{binM.push({x,z,m:pm4(x,0,z,R()*6)});addCircle(x,z,.3);}}
   }
 }
 // trees mapped one by one in OpenStreetMap stand where they really are; parks get made-up ones only to make up the rest
-{const T=MAP.trees||[];for(let i=0;i<T.length;i+=2){const x=T[i],z=T[i+1];if(solidAt(x,1,z))continue;TREES.push({x,z,s:.9+hsh(x,z)*.6});if(walkable(x,z))addCircle(x,z,.35);}}
+{const MT=MAP.trees||[];for(let i=0;i<MT.length;i+=2){const x=MT[i],z=MT[i+1];if(T(()=>solidAt(x,1,z)))continue;TREES.push({x,z,s:.9+hsh(x,z)*.6});if(T(()=>walkable(x,z)))addCircle(x,z,.35);}}
 for(const g of MAP.green){if(g.k===2)continue;const ar=abs(polyArea(g.p));if(ar<(g.k?250:600))continue;const n=(g.rt||0)>=20?0:min(g.k?150:6,floor(ar/(g.k?240:700)))-(g.rt||0),fp=flat(g.p);if(n<=0)continue; // 20+ mapped trees: someone surveyed this park, trust it
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of g.p){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}
-  for(let k=0,t=0;k<n&&t<n*4;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!inPoly(x,z,fp)||solidAt(x,1,z)||ntHit(x,z))continue;k++;TREES.push({x,z,s:rr(.9,1.6)});if(walkable(x,z))addCircle(x,z,.35);}}
-const islandTrees=[];
+  for(let k=0,t=0;k<n&&t<n*4;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!T(()=>inPoly(x,z,fp)&&!solidAt(x,1,z)&&!ntHit(x,z)))continue;k++;TREES.push({x,z,s:rr(.9,1.6)});if(T(()=>walkable(x,z)))addCircle(x,z,.35);}}
 for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400)),fp=flat(p);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of p){x0=min(x0,q[0]);x1=max(x1,q[0]);z0=min(z0,q[1]);z1=max(z1,q[1]);}
-  for(let k=0,t=0;k<n&&t<n*5;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!inPoly(x,z,fp))continue;k++;islandTrees.push({x,z,s:rr(1,1.7),y:.45});}}
+  for(let k=0,t=0;k<n&&t<n*5;t++){const x=rr(x0,x1),z=rr(z0,z1);if(!T(()=>inPoly(x,z,fp)))continue;k++;islandTrees.push({x,z,s:rr(1,1.7),y:.45});}}
+});
 {
   const parts=[new THREE.CylinderGeometry(.13,.26,2.9,6,1,true)];
   for(let k=0;k<3;k++)parts.push(new THREE.CylinderGeometry(.04,.1,2.2,4,1,true).translate(0,1.1,0).rotateZ(rr(.45,.85)).rotateY(k*2.09+R()).translate(0,.9,0));

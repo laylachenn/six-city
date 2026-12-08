@@ -54,3 +54,7 @@ jobs:
       - run: npm run perf
         env:
           CHROME: /usr/bin/google-chrome
+      # assets/bake.bin still matches what the game would work out itself (node tools/bake.mjs to update it)
+      - run: node tools/bake.mjs --check
+        env:
+          CHROME: /usr/bin/google-chrome

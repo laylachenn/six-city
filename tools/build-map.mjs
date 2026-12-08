@@ -9,6 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
+import crypto from 'crypto';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OSM = path.join(ROOT, 'assets/osm');
@@ -724,6 +725,8 @@ const out = {
   vols, solids, landmarks: lm, places,
   lots, playgrounds, dogParks, tracks, pools, paths, trees, bikeDocks, subway,
 };
+// id: a hash of the contents, so assets/bake.bin (tools/bake.mjs) can tell which map it was made from
+out.id = crypto.createHash('sha1').update(JSON.stringify(out)).digest('hex').slice(0, 12);
 fs.writeFileSync(path.join(ROOT, 'assets/toronto.json'), JSON.stringify(out));
 fs.writeFileSync(path.join(ROOT, 'assets/toronto.bin'), zlib.gzipSync(pack(out), { level: 9 }));
 const playVols = vols.filter(v => inBox(centroid(v.p), PLAY)).length;
