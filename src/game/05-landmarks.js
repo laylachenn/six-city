@@ -524,10 +524,10 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a),r2
     const bg=mergeGeometries(bark);const lg=mergeGeometries(leaves);variants.push({bg,lg,bs:mergeGeometries(barkLo),ls:mergeGeometries(leavesLo)});}
   // the near trees by variant; scale so the crown sits roughly where the old canopy was
   const items=[[],[],[]];for(const t of list){const h=hsh(t.x*1.3,t.z*.7),vi=floor(h*3),y=t.y||0,g2=.75+hsh(t.x,t.z)*.4;
-    items[vi].push({x:t.x,z:t.z,m:pm4(t.x,y,t.z,hsh(t.z,t.x)*6,t.s*.95),c:C3(g2*.92,g2,g2*.78)});}
+    items[vi].push({x:t.x,z:t.z,y,ry:hsh(t.z,t.x)*6,sx:t.s*.95,c:C3(g2*.92,g2,g2*.78)});}
   // their shadows come from a lighter copy: trunk and main limbs, one leaf card per cluster (~1/4 of the triangles), drawn only into the shadow map
   const barkSh=shadowOnly(new THREE.MeshBasicMaterial()),leafSh=shadowOnly(new THREE.MeshBasicMaterial({map:lt,alphaTest:.5,side:THREE.DoubleSide}));
-  for(let vi=0;vi<3;vi++){const at=items[vi].map(o=>({x:o.x,z:o.z,m:o.m}));
+  for(let vi=0;vi<3;vi++){const at=items[vi].map(o=>({x:o.x,z:o.z,y:o.y,ry:o.ry,sx:o.sx}));
     chunkedInstanced(variants[vi].bg,barkMat,at,false,TREE_NEAR);chunkedInstanced(variants[vi].lg,leafMat,items[vi],false,TREE_NEAR);
     chunkedInstanced(variants[vi].bs,barkSh,at,true,TREE_NEAR);chunkedInstanced(variants[vi].ls,leafSh,at,true,TREE_NEAR);}
 }
@@ -569,7 +569,7 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
   for(let k=0;k<cpp.count;k++){nv.set(cpp.getX(k),cpp.getY(k)+.7,cpp.getZ(k)).normalize();cn.setXYZ(k,nv.x,nv.y,nv.z);}
   const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});leafMat.defines.LEAFY='';
   const farCanopy=new THREE.IcosahedronGeometry(2.1,0),farMat=new THREE.MeshStandardMaterial({color:0x2c5223,roughness:1,flatShading:true});
-  const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,m:trunkOnly?pm4(t.x,y+1.4*t.s,t.z,hsh(t.z,t.x)*6,t.s):pm4(t.x,y+4.3*t.s,t.z,hsh(t.z,t.x)*6,t.s*1.1,t.s,t.s*1.1),c:trunkOnly?null:C3(g2*.9,g2,g2*.8)};});
+  const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,ry=hsh(t.z,t.x)*6;if(trunkOnly)return{x:t.x,z:t.z,y:y+1.4*t.s,ry,sx:t.s,c:null};const g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,y:y+4.3*t.s,ry,sx:t.s*1.1,sy:t.s,sz:t.s*1.1,c:C3(g2*.9,g2,g2*.8)};});
   chunkedInstanced(trunkGeo,trunkMat,treeItems(TREES,true),false,380,TREE_NEAR);
   chunkedInstanced(cg,leafMat,treeItems(TREES,false),false,480,TREE_NEAR);
   detailedTrees(TREES,trunkMat);
@@ -578,7 +578,9 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
 }
 // hydro poles: cedar poles with a crossarm, insulators and the odd transformer down one side of residential streets, strung with sagging wires
 {const hp=[],wires=new Map(),r=mkRng(4242),T=300;
-  const wAt=(x,z)=>{const k=floor(x/T)+','+floor(z/T);let w=wires.get(k);if(!w)wires.set(k,w={a:[],x:(floor(x/T)+.5)*T,z:(floor(z/T)+.5)*T});return w.a;};
+  // the wires of each 300 m tile go straight into a Float32Array that doubles when full (n: floats so far)
+  const wAt=(x,z)=>{const k=floor(x/T)+','+floor(z/T);let w=wires.get(k);if(!w)wires.set(k,w={f:new Float32Array(1536),n:0,x:(floor(x/T)+.5)*T,z:(floor(z/T)+.5)*T});return w;};
+  const seg=(w,ax,ay,az,bx,by,bz)=>{if(w.n+6>w.f.length){const f=new Float32Array(w.f.length*2);f.set(w.f);w.f=f;}const f=w.f,n=w.n;f[n]=ax;f[n+1]=ay;f[n+2]=az;f[n+3]=bx;f[n+4]=by;f[n+5]=bz;w.n=n+6;};
   for(const e of EDGES){if(!e.ai)continue;const res=/^(residential|unclassified)$/.test(e.c),ter=e.c==='tertiary';if(!res&&!ter)continue;
     const A=NODES[e.a],B=NODES[e.b],s0=A.trim+3,s1=e.L-B.trim-3;if(s1-s0<20)continue;const sd=e.a%2?1:-1,step=(s1-s0)/max(1,round((s1-s0)/36));let prev=null;
     for(let s=s0;s<=s1+.01;s+=step){edgePt(e,s,_lp);const off=(e.hw+.75)*sd,x=_lp.x-_lp.tz*off,z=_lp.z+_lp.tx*off;
@@ -586,8 +588,9 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
       hp.push({x,z,m:pm4(x,0,z,ry,1,h/11,1),c:C3(.8+r()*.25,.75+r()*.2,.7+r()*.15),tr:r()<.18});addCircle(x,z,.2);
       // wire attachment points: three on the crossarm, one telecom cable lower down
       const cx=cos(ry),cz=-sin(ry),pts=[[-1.05,h-.75],[0,h-.55],[1.05,h-.75],[0,h-3.4]].map(([o,y])=>[x+cx*o,y,z+cz*o]);
-      if(prev){const L=wAt(x,z);for(let k=0;k<4;k++){const a=prev[k],b=pts[k],len=hypot(b[0]-a[0],b[2]-a[2]),sag=.012*len+(k===3?.25:.1);
-        for(let i=0;i<8;i++){const t0=i/8,t1=(i+1)/8,P=t=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)-sag*4*t*(1-t),lerp(a[2],b[2],t)];L.push(...P(t0),...P(t1));}}}
+      if(prev){const w=wAt(x,z);for(let k=0;k<4;k++){const a=prev[k],b=pts[k],len=hypot(b[0]-a[0],b[2]-a[2]),sag=.012*len+(k===3?.25:.1);
+        for(let i=0;i<8;i++){const t0=i/8,t1=(i+1)/8;
+          seg(w,lerp(a[0],b[0],t0),lerp(a[1],b[1],t0)-sag*4*t0*(1-t0),lerp(a[2],b[2],t0),lerp(a[0],b[0],t1),lerp(a[1],b[1],t1)-sag*4*t1*(1-t1),lerp(a[2],b[2],t1));}}}
       prev=pts;}}
   const pole=new THREE.CylinderGeometry(.12,.17,11,7).translate(0,5.5,0),arm=new THREE.BoxGeometry(2.5,.12,.12).translate(0,10.2,0),
     ins=[-1.05,0,1.05].map(o=>new THREE.CylinderGeometry(.05,.06,.22,6).translate(o,10.37,0));
@@ -598,7 +601,7 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
   chunkedInstanced(insGeo,new THREE.MeshStandardMaterial({color:0x8a9590,roughness:.4}),hp.map(o=>({x:o.x,z:o.z,m:o.m})),false,250);
   const trn=hp.filter(o=>o.tr);chunkedInstanced(new THREE.CylinderGeometry(.32,.32,1.1,10).translate(.45,8.2,0),new THREE.MeshStandardMaterial({color:0x5d6563,roughness:.5,metalness:.4}),trn.map(o=>({x:o.x,z:o.z,m:o.m})),true,350);
   const wm=new THREE.LineBasicMaterial({color:0x111214,transparent:true,opacity:.85});
-  for(const w of wires.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(w.a,3));const l=new THREE.LineSegments(g,wm);scene.add(l);CULL.push({o:l,x:w.x,z:w.z,r2:420*420});}}
+  for(const w of wires.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(w.f.slice(0,w.n),3));const l=new THREE.LineSegments(g,wm);scene.add(l);CULL.push({o:l,x:w.x,z:w.z,r2:420*420});}}
 {const pole=new THREE.CylinderGeometry(.07,.11,7.4,6).translate(0,3.7,0),arm=new THREE.BoxGeometry(.1,.1,2.4).translate(0,7.35,1.1);
  chunkedInstanced(mergeGeometries([pole,arm]),new THREE.MeshStandardMaterial({color:0x2c2f33,roughness:.6,metalness:.6}),lampItems,true,700);}
 chunkedInstanced(...prop('metal_trash_can',mergeGeometries([new THREE.CylinderGeometry(.27,.23,.86,8,1,true).translate(0,.43,0),new THREE.CylinderGeometry(.17,.29,.12,8).translate(0,.92,0)]),new THREE.MeshStandardMaterial({color:0x26382d,roughness:.5,metalness:.5,side:THREE.DoubleSide})),binM,true,260);

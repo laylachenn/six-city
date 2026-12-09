@@ -15,10 +15,12 @@ const _mp=new THREE.Vector3(),_mq=new THREE.Quaternion(),_ms=new THREE.Vector3()
 const mat4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(_mp.set(x,y,z),_mq.setFromAxisAngle(YAX,ry||0),_ms.set(sx||1,sy||sx||1,sz||sx||1));
 // the same matrix as mat4, packed straight into 16 floats for chunkedInstanced: three's compose (Quaternion.setFromAxisAngle about Y,
 // then Matrix4.compose) spelled out, so it comes out bit for bit the same, without a Matrix4, a Quaternion and a 16-number array per prop
-function pm4(x,y,z,ry,sx,sy,sz){sx=sx||1;sy=sy||sx;sz=sz||sx;const h=(ry||0)/2,s=Math.sin(h),qx=YAX.x*s,qy=YAX.y*s,qz=YAX.z*s,qw=Math.cos(h),te=new Float32Array(16);
+function pm4(x,y,z,ry,sx,sy,sz){return pm4Into(new Float32Array(16),0,x,y,z,ry,sx,sy,sz);}
+// the same, written into te at offset o (straight into a chunk's matrices, see packChunks)
+function pm4Into(te,o,x,y,z,ry,sx,sy,sz){sx=sx||1;sy=sy||sx;sz=sz||sx;const h=(ry||0)/2,s=Math.sin(h),qx=YAX.x*s,qy=YAX.y*s,qz=YAX.z*s,qw=Math.cos(h);
   const x2=qx+qx,y2=qy+qy,z2=qz+qz,xx=qx*x2,xy=qx*y2,xz=qx*z2,yy=qy*y2,yz=qy*z2,zz=qz*z2,wx=qw*x2,wy=qw*y2,wz=qw*z2;
-  te[0]=(1-(yy+zz))*sx;te[1]=(xy+wz)*sx;te[2]=(xz-wy)*sx;te[3]=0;te[4]=(xy-wz)*sy;te[5]=(1-(xx+zz))*sy;te[6]=(yz+wx)*sy;te[7]=0;
-  te[8]=(xz+wy)*sz;te[9]=(yz-wx)*sz;te[10]=(1-(xx+yy))*sz;te[11]=0;te[12]=x;te[13]=y;te[14]=z;te[15]=1;return te;}
+  te[o]=(1-(yy+zz))*sx;te[o+1]=(xy+wz)*sx;te[o+2]=(xz-wy)*sx;te[o+3]=0;te[o+4]=(xy-wz)*sy;te[o+5]=(1-(xx+zz))*sy;te[o+6]=(yz+wx)*sy;te[o+7]=0;
+  te[o+8]=(xz+wy)*sz;te[o+9]=(yz-wx)*sz;te[o+10]=(1-(xx+yy))*sz;te[o+11]=0;te[o+12]=x;te[o+13]=y;te[o+14]=z;te[o+15]=1;return te;}
 function instanced(geo,mat,mats,cols,shadow){
   const im=new THREE.InstancedMesh(geo,mat,max(1,mats.length));im.count=mats.length;
   mats.forEach((m,k)=>{im.setMatrixAt(k,m);if(cols)im.setColorAt(k,cols[k]);});
@@ -53,9 +55,9 @@ function packChunks(items){let P=PACKED.get(items);if(P)return P;
   for(let k=0;k<n;k++){const it=items[k],i=floor(it.x/CH_SIZE),j=floor(it.z/CH_SIZE),key=(i+32768)*65536+j+32768;let G=groups.get(key);
     if(!G){groups.set(key,G={i,j,n:0,col:!!it.c,id:list.length});list.push(G);}G.n++;gi[k]=G.id;}
   for(const G of list){G.mf=new Float32Array(G.n*16);G.cf=G.col?new Float32Array(G.n*3):null;G.n=0;}
-  for(let k=0;k<n;k++){const it=items[k],G=list[gi[k]];G.mf.set(it.m.elements||it.m,G.n*16);if(G.cf){const c=it.c,o=G.n*3;G.cf[o]=c.r;G.cf[o+1]=c.g;G.cf[o+2]=c.b;}G.n++;}
+  for(let k=0;k<n;k++){const it=items[k],G=list[gi[k]];if(it.m)G.mf.set(it.m.elements||it.m,G.n*16);else pm4Into(G.mf,G.n*16,it.x,it.y||0,it.z,it.ry,it.sx,it.sy,it.sz);if(G.cf){const c=it.c,o=G.n*3;G.cf[o]=c.r;G.cf[o+1]=c.g;G.cf[o+2]=c.b;}G.n++;}
   PACKED.set(items,list);return list;}
-function chunkedInstanced(geo,mat,items,shadow,radius,rmin,init){ // items: {x,z,m,c}, m a Matrix4 or 16 floats (pm4); rmin: only drawn beyond this (far level of detail); init(mesh) for each chunk
+function chunkedInstanced(geo,mat,items,shadow,radius,rmin,init){ // items: {x,z,m,c}, m a Matrix4 or 16 floats (pm4), or instead of m the numbers pm4 takes ({x,z,y,ry,sx,sy,sz}: no matrix per item); rmin: only drawn beyond this (far level of detail); init(mesh) for each chunk
   let first=true;
   for(const G of packChunks(items)){const make=()=>{const im=packedInstanced(geo,mat,G.mf,G.cf,shadow);if(init)init(im);return im;};
     // without a radius it's always drawn; otherwise build on demand, except the first chunk, so the shader warm-up sees this material
