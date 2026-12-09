@@ -27,6 +27,7 @@ const read = (f, nf) => {
 // ---- projection: local metres, rotated 17.2° so the downtown street grid is axis-aligned (x = east-ish, z = south-ish)
 import { LAT0, LON0, proj, ZONES, CORRIDOR } from './zones.mjs';
 import { pack } from '../src/mapcodec.js';
+import { findFixes } from '../src/mapfix.js';
 
 const PLAY = CORRIDOR;                                            // drivable / walkable area: the districts + the arterials between them
 const SCENE = { x0: -3000, x1: 3100, z0: -3200, z1: 3600 };      // rendered scenery around downtown
@@ -725,6 +726,8 @@ const out = {
   vols, solids, landmarks: lm, places,
   lots, playgrounds, dogParks, tracks, pools, paths, trees, bikeDocks, subway,
 };
+// fixes to the building parts that only depend on the map (src/mapfix.js): worked out here once instead of at every load
+out.fix = findFixes(out);
 // id: a hash of the contents, so assets/bake.bin (tools/bake.mjs) can tell which map it was made from
 out.id = crypto.createHash('sha1').update(JSON.stringify(out)).digest('hex').slice(0, 12);
 fs.writeFileSync(path.join(ROOT, 'assets/toronto.json'), JSON.stringify(out));
