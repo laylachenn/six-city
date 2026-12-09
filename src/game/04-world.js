@@ -308,9 +308,15 @@ vec4 gC=texture2D(map,vMapUv);vec4 pC=texture2D(pav,vWp/${REAL?'1.8':'4.'})*vec4
 {const gb=new GB();for(const b of BASINS)polyInto(gb,b,0,1);const wm=waterMat.clone();Object.assign(wm,{polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-6,depthWrite:false});addDecal(gb.geo(),wm,1.5);}
 
 /* --- roads --- */
-function asphaltBase(g,W,H,dens){g.fillStyle='#2c2d30';g.fillRect(0,0,W,H);
-  for(let k=0;k<W*H/dens;k++){const v=24+R()*48|0;g.fillStyle=`rgba(${v},${v},${v},.3)`;g.fillRect(R()*W,R()*H,1+R()*1.5,1+R()*1.5);}
-  for(let k=0;k<8;k++){g.fillStyle=`rgba(20,20,22,${.04+R()*.08})`;g.beginPath();g.ellipse(R()*W,R()*H,10+R()*40,6+R()*24,R()*3,0,7);g.fill();}}
+// speckled asphalt: ~13k specks a texture, ~4 ms each. Drawn once per size and copied into the rest (the 23 road textures look
+// alike anyway); a copy still takes the random numbers drawing it would have, so everything built after comes out the same
+const ASPH=new Map();
+function asphaltBase(g,W,H,dens){const key=W+'|'+H+'|'+dens,done=ASPH.get(key);
+  if(done){g.drawImage(done.c,0,0);for(let i=0;i<done.draws;i++)R();return;}
+  g.fillStyle='#2c2d30';g.fillRect(0,0,W,H);let n=0;
+  for(let k=0;k<W*H/dens;k++){const v=24+R()*48|0;g.fillStyle=`rgba(${v},${v},${v},.3)`;g.fillRect(R()*W,R()*H,1+R()*1.5,1+R()*1.5);n+=5;}
+  for(let k=0;k<8;k++){g.fillStyle=`rgba(20,20,22,${.04+R()*.08})`;g.beginPath();g.ellipse(R()*W,R()*H,10+R()*40,6+R()*24,R()*3,0,7);g.fill();n+=6;}
+  const c=cv(W,H);c.getContext('2d').drawImage(g.canvas,0,0);ASPH.set(key,{c,draws:n});}
 const RTX=new Map();
 function roadTex(ow,lanes,Wm){
   const key=ow+'|'+lanes+'|'+Wm;if(RTX.has(key))return RTX.get(key);
