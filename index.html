@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
 <!-- the map (~3 MB, src/mapcodec.js) starts downloading now, alongside three.js and the game modules; src/game/01-core.js fetches it and gets this response -->
-<link rel="preload" href="assets/toronto.bin" as="fetch" crossorigin>
+<link rel="preload" href="assets/toronto.bin" as="fetch" crossorigin fetchpriority="high">
 <link rel="preload" href="assets/bake.bin" as="fetch" crossorigin>
 <script type="importmap">
 {"imports":{
@@ -19,6 +19,83 @@
   "n8ao":"https://cdn.jsdelivr.net/npm/n8ao@1.8.2/dist/N8AO.js"
 }}
 </script>
+<!-- every module the game loads, fetched at once instead of each only after the one importing it arrives (~10 round trips in a row);
+     tests/preload.test.mjs checks this list against the imports. n8ao, postprocessing and the four files after SkeletonUtils are imported
+     from the CDN modules or dynamically, so the test can't see them: keep them in step with the versions in the import map -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/n8ao@1.8.2/dist/N8AO.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/postprocessing@6.34.3/build/index.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js" crossorigin>
+<link rel="modulepreload" href="src/settingsui.js">
+<link rel="modulepreload" href="src/settings.js">
+<link rel="modulepreload" href="src/game/index.js">
+<link rel="modulepreload" href="src/game/35-chute.js">
+<link rel="modulepreload" href="src/game/34-heli.js">
+<link rel="modulepreload" href="src/game/33-custody.js">
+<link rel="modulepreload" href="src/game/32-winter.js">
+<link rel="modulepreload" href="src/game/31-races.js">
+<link rel="modulepreload" href="src/game/30-completion.js">
+<link rel="modulepreload" href="src/game/29-afterstory.js">
+<link rel="modulepreload" href="src/game/28-main.js">
+<link rel="modulepreload" href="src/game/27-gigs.js">
+<link rel="modulepreload" href="src/game/26-phone.js">
+<link rel="modulepreload" href="src/game/25-weapons.js">
+<link rel="modulepreload" href="src/game/24-sync.js">
+<link rel="modulepreload" href="src/game/23-hud.js">
+<link rel="modulepreload" href="src/game/22-ttc.js">
+<link rel="modulepreload" href="src/game/21-turf.js">
+<link rel="modulepreload" href="src/game/20-bikes.js">
+<link rel="modulepreload" href="src/game/19-harbour.js">
+<link rel="modulepreload" href="src/game/18-menu.js">
+<link rel="modulepreload" href="src/game/17-audio.js">
+<link rel="modulepreload" href="src/game/16-map.js">
+<link rel="modulepreload" href="src/game/15-casino.js">
+<link rel="modulepreload" href="src/game/14-interiors.js">
+<link rel="modulepreload" href="src/game/13-homes.js">
+<link rel="modulepreload" href="src/game/12-story.js">
+<link rel="modulepreload" href="src/game/11-missions.js">
+<link rel="modulepreload" href="src/game/10-police.js">
+<link rel="modulepreload" href="src/game/09-characters.js">
+<link rel="modulepreload" href="src/game/08-input.js">
+<link rel="modulepreload" href="src/game/07-people.js">
+<link rel="modulepreload" href="src/game/06-cars.js">
+<link rel="modulepreload" href="src/game/05-landmarks.js">
+<link rel="modulepreload" href="src/game/04-world.js">
+<link rel="modulepreload" href="src/game/03-textures.js">
+<link rel="modulepreload" href="src/game/02-sky.js">
+<link rel="modulepreload" href="src/game/01-core.js">
+<link rel="modulepreload" href="src/game/shared.js">
+<link rel="modulepreload" href="src/facades.js">
+<link rel="modulepreload" href="src/texgen.js">
+<link rel="modulepreload" href="src/mapcodec.js">
+<link rel="modulepreload" href="src/winter.js">
+<link rel="modulepreload" href="src/mapfix.js">
+<link rel="modulepreload" href="src/custody.js">
+<link rel="modulepreload" href="src/heli.js">
+<link rel="modulepreload" href="src/saves.js">
+<link rel="modulepreload" href="src/property.js">
+<link rel="modulepreload" href="src/gangs.js">
+<link rel="modulepreload" href="src/fashion.js">
+<link rel="modulepreload" href="src/casino.js">
+<link rel="modulepreload" href="src/radio.js">
+<link rel="modulepreload" href="src/harbour.js">
+<link rel="modulepreload" href="src/ttc.js">
+<link rel="modulepreload" href="src/gigs.js">
+<link rel="modulepreload" href="src/adaptres.js">
+<link rel="modulepreload" href="src/afterstory.js">
+<link rel="modulepreload" href="src/completion.js">
+<link rel="modulepreload" href="src/races.js">
+<link rel="modulepreload" href="src/chute.js">
 </head>
 <body class="menu">
 <canvas id="gl"></canvas>
