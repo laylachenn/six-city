@@ -1459,43 +1459,7 @@
 			"source":6
 		}
 	],
-	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"T_Hair_2_Normal",
-			"uri":"T_Hair_2_Normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Hair_2_BaseColor",
-			"uri":"T_Hair_2_BaseColor.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Eye_Normal.png",
-			"uri":"T_Eye_Normal_png.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Eye_Brown",
-			"uri":"T_Eye_Brown.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Superhero_Female_Normal",
-			"uri":"T_Superhero_Female_Normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Superhero_Female_Dark_BaseColor",
-			"uri":"T_Superhero_Female_Dark_BaseColor.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Superhero_Female_Roughness",
-			"uri":"T_Superhero_Female_Roughness.png"
-		}
-	],
+	"images":[{"mimeType":"image/jpeg","name":"T_Hair_2_Normal","uri":"T_Hair_2_Normal.jpg"},{"mimeType":"image/jpeg","name":"T_Hair_2_BaseColor","uri":"T_Hair_2_BaseColor.jpg"},{"mimeType":"image/png","name":"T_Eye_Normal.png","uri":"T_Eye_Normal.png"},{"mimeType":"image/png","name":"T_Eye_Brown","uri":"T_Eye_Brown.png"},{"mimeType":"image/jpeg","name":"T_Superhero_Female_Normal","uri":"T_Superhero_Female_Normal.jpg"},{"mimeType":"image/jpeg","name":"T_Superhero_Female_Dark_BaseColor","uri":"T_Superhero_Female_Dark_BaseColor.jpg"},{"mimeType":"image/jpeg","name":"T_Superhero_Female_Roughness","uri":"T_Superhero_Female_Roughness.jpg"}],
 	"skins":[
 		{
 			"inverseBindMatrices":11,

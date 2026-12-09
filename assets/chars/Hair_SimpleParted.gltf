@@ -59,18 +59,7 @@
 			"source":1
 		}
 	],
-	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"T_Hair_1_Normal",
-			"uri":"T_Hair_1_Normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"T_Hair_1_BaseColor",
-			"uri":"T_Hair_1_BaseColor.png"
-		}
-	],
+	"images":[{"mimeType":"image/jpeg","name":"T_Hair_1_Normal","uri":"T_Hair_1_Normal.jpg"},{"mimeType":"image/jpeg","name":"T_Hair_1_BaseColor","uri":"T_Hair_1_BaseColor.jpg"}],
 	"accessors":[
 		{
 			"bufferView":0,

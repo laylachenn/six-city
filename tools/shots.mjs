@@ -35,6 +35,7 @@ const SHOTS = [
   ['night-aerial', SUMMER, -622, 896, .6, .45, 220, 22],          // lamp pools across the city, including the 700 m edge
   ['night-street-long', SUMMER, -27, 730, 0, .05, 12, 22],        // a long street at night, lamp pools fading into the distance
   ['winter-snow', 'season=winter&weather=snow&time=13', -39, -96, 0, .22, 10, 13],
+  ['people-close', SUMMER, 360, -377, 2.6, .12, 2.4, 13],         // the player up close: skin, hair and clothes textures
 ];
 
 function serve() {

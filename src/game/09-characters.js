@@ -119,10 +119,15 @@ function dressRB(p,pick){const L=p.male?RBS.m:RBS.f;if(!L.length)return dressPed
   root.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=o.receiveShadow=true;}});
   p.longHair=false;p.hairMesh=null;p.rig={root,g,b:DRIVEN.map(n=>bones[n])};p.handR=bones.hand_r||null;root.visible=false;scene.add(root);}
 async function loadChars(){
-  const L=new GLTFLoader(),ld=u=>new Promise((res,rej)=>L.load(CH+u+'.gltf',res,undefined,rej));
-  const g=await Promise.all(['Superhero_Female_FullBody','Superhero_Male_FullBody','Hair_Long','Hair_Buns','Hair_BuzzedFemale','Hair_Buzzed','Hair_SimpleParted','Hair_Beard'].map(ld));
+  // The bodies and hair share their textures (T_Hair_1 is in five files), but each glTF fetches and decodes its own copy: images go
+  // through one cache instead, so each downloads once and the clones GLTFLoader makes share one image on the GPU
+  const IB=typeof createImageBitmap!=='undefined'&&!/^((?!chrome|android).)*safari/i.test(navigator.userAgent),il=IB?new THREE.ImageBitmapLoader():new THREE.TextureLoader(),IMG={};
+  const M=new THREE.LoadingManager();M.addHandler(/\.(jpe?g|png)$/i,{load:(u,ok,_,err)=>{(IMG[u]||(IMG[u]=new Promise((res,rej)=>il.load(u,v=>{const t=v.isTexture?v:new THREE.Texture(v);t.needsUpdate=true;res(t);},undefined,rej)))).then(ok,err);}});
   const tl=new THREE.TextureLoader(),lt=u=>{const t=tl.load(CH+u);t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;};
-  const f=prepRig(g[0],lt('T_Superhero_Female_Light_BaseColor.png')),m=prepRig(g[1],lt('T_Superhero_Male_Light.png'));
+  const light=[lt('T_Superhero_Female_Light_BaseColor.jpg'),lt('T_Superhero_Male_Light.jpg')]; // the lighter skin tones, downloading alongside the models
+  const L=new GLTFLoader(M),ld=u=>new Promise((res,rej)=>L.load(CH+u+'.gltf',res,undefined,rej));
+  const g=await Promise.all(['Superhero_Female_FullBody','Superhero_Male_FullBody','Hair_Long','Hair_Buns','Hair_BuzzedFemale','Hair_Buzzed','Hair_SimpleParted','Hair_Beard'].map(ld));
+  const f=prepRig(g[0],light[0]),m=prepRig(g[1],light[1]);
   f.hair=[2,3,4].map(i=>prepHair(g[i]));m.hair=[5,6].map(i=>prepHair(g[i]));m.beard=prepHair(g[7]);
   RIGS={f,m};{const cp=peds.filter(p=>p.copPed),cv=peds.filter(p=>!p.copPed).slice(0,RIG_PEDS+1);peds.length=0;peds.push(...cv,...cp);}
   if(REAL){RBS=await loadRB().catch(e=>{console.warn('realistic people unavailable',e);return null;});}
