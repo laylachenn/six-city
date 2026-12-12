@@ -330,10 +330,14 @@ function ntHit(x,z){for(const o of NT.get(floor(x/NTK)+','+floor(z/NTK))||[])if(
   addDecal(gb.geo(),decalMat({map:zt,alphaTest:.5,roughness:.6},4),4);
 }
 { // streetcar and railway tracks, overhead wires
-  const gb=new GB(),wire=[];
-  for(const l of MAP.tram){for(const off of[-.75,.75])stripInto(gb,offsetLine(l,off),.035,0,0);for(let k=1;k<l.length;k++)wire.push(l[k-1][0],5.9,l[k-1][1],l[k][0],5.9,l[k][1]);}
-  for(const l of MAP.rail)for(const off of[-.72,.72])stripInto(gb,offsetLine(l,off),.04,0,0);
-  addDecal(gb.geo(),roadMat(decalMat({color:0x55585c,metalness:.6,roughness:.45,envMapIntensity:.4},5)),5);
+  // Each track is one 2 m ribbon with its two rails painted into a texture, not two 7-8 cm strips: beyond ~50 m a strip is thinner than a
+  // pixel and broke into dots that crawled as the camera moved. The texture's mipmaps fade the rails into a faint even line instead
+  const wire=[],railMat=(off,hw)=>{const c=cv(128,4),g=c.getContext('2d');g.fillStyle='#55585c';for(const s of[-1,1])g.fillRect((.5+s*off/2)*128-hw*64,0,hw*128,4);
+    return roadMat(decalMat({map:tex(c,true),transparent:true,metalness:.6,roughness:.45,envMapIntensity:.4},5));};
+  const tgb=new GB(),rgb=new GB();
+  for(const l of MAP.tram){stripInto(tgb,l,1,0,0);for(let k=1;k<l.length;k++)wire.push(l[k-1][0],5.9,l[k-1][1],l[k][0],5.9,l[k][1]);}
+  for(const l of MAP.rail)stripInto(rgb,l,1,0,0);
+  if(!tgb.empty)addDecal(tgb.geo(),railMat(.75,.035),5);if(!rgb.empty)addDecal(rgb.geo(),railMat(.72,.04),5);
   const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));
   scene.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x111214,transparent:true,opacity:.75})));
 }
@@ -699,8 +703,12 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
   vec3 T=normalize(cross(vec3(0.,1.,0.),wN));float sg=dot(dpx,T)*dFdx(vMapUv.x)+dot(dpy,T)*dFdy(vMapUv.x);T*=sg<0.?-1.:1.;
   vec2 cell=vMapUv*16.,id=floor(cell),f=fract(cell);float cw=uCell.x,ch=uCell.y,D=4.2;
   float h1=fxH(id),h2=fxH(id+17.3),h3=fxH(id+5.1),h4=fxH(id.yx+2.9);
-  // beyond 420 m the room has faded to a flat dark interior: skip tracing it (same result)
-  float far=smoothstep(140.,420.,camD);vec3 alb;float shp,depthF;
+  // Each window picks its own room, blinds and tint from a hash of its cell. Once a window is under ~2 px the pixels next to each other
+  // land on different windows and those picks sparkle as the camera moves (light blinds against dark glass on distant towers), so they
+  // fade to their average there (aaK, from how many windows one pixel spans), the way mipmapping averages a texture
+  vec2 cpp=fwidth(cell);float aaK=smoothstep(.22,.55,max(cpp.x,cpp.y));
+  // beyond 420 m, or where windows are that small, the room has faded to a flat dark interior: skip tracing it (same result)
+  float far=max(smoothstep(140.,420.,camD),aaK);vec3 alb;float shp,depthF;
   if(far<1.){
   vec3 V=normalize(vFogW-cameraPosition),r=vec3(dot(V,T),V.y,max(-dot(V,wN),1e-3)),p0=vec3(f.x*cw,f.y*ch,0.);
   if(uRev.x>0.&&nearK>0.){vec2 off=clamp(r.xy*(uRev.x/max(r.z,.15)),-1.2,1.2)/(vec2(cw,ch)*16.);
@@ -720,7 +728,8 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
   depthF=mix(1.,.38,hp.z/D);
   alb=mix(alb,vec3(.22,.21,.2),far);depthF=mix(depthF,.6,far);shp=mix(shp,1.,far);}
   else{alb=vec3(.22,.21,.2);depthF=.6;shp=1.;}
-  float blind=h3<.3?.25+h2*.6:0.;float bnd=step(1.-blind,f.y)*step(.02,blind);   // blinds lowered from the top of the window
+  float blind=h3<.3?.25+h2*.6:0.;float bnd=clamp((f.y-(1.-blind))/max(cpp.y,1e-4)+.5,0.,1.)*step(.02,blind);   // blinds lowered from the top of the window, the edge one pixel soft
+  bnd=mix(bnd,.165,aaK);h1=mix(h1,.5,aaK);   // on average 30% of windows have blinds, down 55%: .165 of the glass
   glassK=gmask*(1.-bl)*(1.-bnd)*(1.-rv);revK=rv;roomAlb=alb*depthF;roomShape=shp;
   metalnessFactor=mix(metalnessFactor,uCell.w,glassK);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.12,glassK);

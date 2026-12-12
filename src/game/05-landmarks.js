@@ -705,12 +705,22 @@ class BrightPass extends Pass{
 const bloom=new BrightPass();composer.addPass(bloom);
 const finishPass=new OutputPass(),FU=finishPass.uniforms;
 Object.assign(FU,{tDepth:{value:null},uSun:{value:new THREE.Vector2(.5,.5)},uStr:{value:0},uCol:{value:new THREE.Color()},uAsp:{value:1},
-  tBloom:{value:bloom.rt.texture},uBloom:{value:0},uBT:{value:new THREE.Vector2(1,1)},uT:{value:0}});
+  tBloom:{value:bloom.rt.texture},uBloom:{value:0},uBT:{value:new THREE.Vector2(1,1)},uT:{value:0},uPx:{value:new THREE.Vector2(1,1)},uAA:{value:1}});
 finishPass.material.fragmentShader=finishPass.material.fragmentShader
-  .replace('uniform sampler2D tDiffuse;',`uniform sampler2D tDiffuse,tDepth,tBloom;uniform vec2 uSun,uBT;uniform float uStr,uAsp,uBloom,uT;uniform vec3 uCol;
+  .replace('uniform sampler2D tDiffuse;',`uniform sampler2D tDiffuse,tDepth,tBloom;uniform vec2 uSun,uBT,uPx;uniform float uStr,uAsp,uBloom,uT,uAA;uniform vec3 uCol;
+    // FXAA (the compact form: four diagonal taps find the edge, two or four taps along it blend). The scene isn't multisampled (that
+    // cost ~1.5 ms at 1x on the M1, ~3 ms at a Retina 1.5x), so thin edges (rails, wires, building outlines) crawled as the camera moved.
+    // Luma is taken on x/(1+x) so bright sky and lights don't dominate the edge search in this linear, not yet tone-mapped buffer
+    float fl(vec3 c){float l=dot(c,vec3(.299,.587,.114));return l/(1.+l);}
+    vec3 fxaa(vec2 p){vec3 M=texture2D(tDiffuse,p).rgb;
+      float nw=fl(texture2D(tDiffuse,p+vec2(-1.,-1.)*uPx).rgb),ne=fl(texture2D(tDiffuse,p+vec2(1.,-1.)*uPx).rgb),sw=fl(texture2D(tDiffuse,p+vec2(-1.,1.)*uPx).rgb),se=fl(texture2D(tDiffuse,p+vec2(1.,1.)*uPx).rgb),m=fl(M);
+      float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));if(hi-lo<max(.0312,hi*.125))return M;
+      vec2 d=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));float r=max((nw+ne+sw+se)*.03125,1./128.);d=clamp(d/(min(abs(d.x),abs(d.y))+r),-8.,8.)*uPx;
+      vec3 A=.5*(texture2D(tDiffuse,p+d*(1./3.-.5)).rgb+texture2D(tDiffuse,p+d*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(tDiffuse,p-d*.5).rgb+texture2D(tDiffuse,p+d*.5).rgb);
+      float b=fl(B);return(b<lo||b>hi)?A:B;}
     // one mip level of the glow, softened by four taps .75 texels out (further out, a small light shows four lobes in an X); the bias picks the level (the half-size target sits one level up)
     vec4 lv(vec2 p,float L){vec2 o=uBT*exp2(L)*.75;float b=L+1.;return .25*(texture2D(tBloom,p+o,b)+texture2D(tBloom,p-o,b)+texture2D(tBloom,p+vec2(o.x,-o.y),b)+texture2D(tBloom,p+vec2(-o.x,o.y),b));}`)
-  .replace('gl_FragColor = texture2D( tDiffuse, vUv );',`vec4 c=texture2D(tDiffuse,vUv);
+  .replace('gl_FragColor = texture2D( tDiffuse, vUv );',`vec4 c=texture2D(tDiffuse,vUv);if(uAA>0.)c.rgb=fxaa(vUv);
     // bloom: levels 1-7, about as wide as three's UnrealBloomPass was here (it halved the half-size resolution it was given, so its blurs started at a quarter),
     // weighted like its lerpBloomFactor at radius .55 (sum 3, spread over seven levels), and added the way its additive blend did: its blurs write alpha 1, so
     // the glow is scaled by strength · 3 everywhere, not by the bright mask, which fades a few pixels from a light and left night halos ~5x too faint
@@ -726,7 +736,7 @@ finishPass.material.fragmentShader=finishPass.material.fragmentShader
     col+=(fract(sin(dot(vUv*vec2(1.7,1.3)+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.022*(1.2-l);
     col=mix(vec3(l),col,1.1);col=(col-.5)*1.05+.5;col+=vec3(-.012,.003,.02)*(1.-l)+vec3(.018,.006,-.014)*l;vec2 d=vUv-.5;col*=1.-.32*dot(d,d)*1.8;gl_FragColor=vec4(clamp(col,0.,1.),gl_FragColor.a);}
   }`);
-{const fr=finishPass.render.bind(finishPass);finishPass.render=(r,w,rd,dt,m)=>{FU.uBloom.value=bloom.enabled?bloom.strength:0;
+{const fr=finishPass.render.bind(finishPass);finishPass.render=(r,w,rd,dt,m)=>{FU.uBloom.value=bloom.enabled?bloom.strength:0;FU.uPx.value.set(1/rd.width,1/rd.height);
   FU.uBT.value.set(1/bloom.rt.width,1/bloom.rt.height);fr(r,w,rd,dt,m);};}
 composer.addPass(finishPass);
 // the sun shafts' and the grade's settings live in the finish pass
