@@ -540,13 +540,53 @@ function roofDetail(key,v,p,b,h,ar,st,tint,hx,cx,cz,shopF){
   band(g,O,null,h,h+pH,wallC,true);band(g,I,null,h,h+pH,wallC.clone().multiplyScalar(.75),false);band(g,Ot,null,h+pH,h+pH+.12,cap,true);capRing(g,Ot,I,h+pH+.12,cap);
   if(old&&h-b<45){const C=ringOff(p,.3),y0=h-.5;band(g,O,C,y0-.22,y0,cap.clone().multiplyScalar(.85),true);band(g,C,null,y0,y0+.4,cap,true);capRing(g,C,O,y0+.4,cap,false);}
   if(!shopF&&h-b>8){const B0=ringOff(p,.07);band(g,B0,null,b,b+.75,cap.clone().multiplyScalar(.55),true);capRing(g,B0,p,b+.75,cap.clone().multiplyScalar(.6));}
-  // rooftop plant: HVAC units, a stair / lift penthouse on mid-rises, a timber water tank on some old brick ones
-  const fp=flat(I),r=mkRng(floor(hx*1e6)),inside=(x,z,s)=>inPoly(x,z,fp)&&inPoly(x+s,z,fp)&&inPoly(x-s,z,fp)&&inPoly(x,z+s,fp)&&inPoly(x,z-s,fp);
-  const steel=C3(.4,.41,.42),dark=C3(.2,.21,.22);let n=ar>150?min(5,1+floor(ar/350)):0;
-  for(let k=0,t=0;k<n&&t<n*6;t++){const x=cx+(r()-.5)*sqrt(ar)*.7,z=cz+(r()-.5)*sqrt(ar)*.7,w=1.2+r()*1.6,d=1+r()*1.2;if(!inside(x,z,max(w,d)*.8))continue;k++;
-    __late.gbBox(g,x,h,z,w,.9+r()*.5,d,r()*.2,steel);__late.gbBox(g,x+w*.25,h+1.2,z,.5,.08,.5,0,dark);}
-  if(h-b>14&&ar>250&&r()<.75){const w=3+r()*2.5,d=3+r()*2;if(inside(cx,cz,max(w,d)*.7)){__late.gbBox(g,cx,h,cz,w,2.8,d,0,cap.clone().multiplyScalar(.92));__late.gbBox(g,cx,h+2.8,cz,w+.2,.18,d+.2,0,cap);}}
-  if(st===STY.BRICK&&h>12&&h<45&&ar>200&&r()<.18){const x=cx+(r()-.5)*4,z=cz+(r()-.5)*4;if(inside(x,z,2.6)){const wood=C3(.36,.25,.17);
+  // What's on the roof, by kind of building, laid out along its longest wall and kept apart and off the parapet: air-conditioning units
+  // with fan grilles (some ducted), a stair / lift penthouse on mid-rises; newer condos and towers get a green roof of sedum beds or a
+  // residents' patio (deck, planters, umbrellas, loungers); big low commercial roofs get skylights and some a south-facing solar array;
+  // old brick gets chimneys, vent stacks, sometimes a little roof deck (Kensington) and, on some, a timber water tank
+  const fp=flat(I),r=mkRng(floor(hx*1e6));
+  let ei=0,el=0;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],l=hypot(c[0]-a[0],c[1]-a[1]);if(l>el){el=l;ei=i;}}
+  const ea=p[ei],eb=p[(ei+1)%p.length],ry=Math.atan2(-(eb[1]-ea[1]),eb[0]-ea[0]),C=cos(ry),S=sin(ry);
+  const W=(u,w)=>[cx+u*C+w*S,cz-u*S+w*C];let u0=1e9,u1=-1e9,w0=1e9,w1=-1e9;
+  for(const q of I){const u=(q[0]-cx)*C-(q[1]-cz)*S,w=(q[0]-cx)*S+(q[1]-cz)*C;u0=min(u0,u);u1=max(u1,u);w0=min(w0,w);w1=max(w1,w);}
+  const used=[],free=(u,w,hu,hw)=>{for(const [a,b2,c,d] of used)if(abs(u-a)<hu+c+.6&&abs(w-b2)<hw+d+.6)return false;
+      for(const [du,dw] of[[0,0],[-hu,-hw],[hu,-hw],[hu,hw],[-hu,hw],[0,-hw],[0,hw],[-hu,0],[hu,0]]){const q=W(u+du*1.15,w+dw*1.15);if(!inPoly(q[0],q[1],fp))return false;}return true;},
+    place=(hu,hw,near)=>{for(let t=0;t<14;t++){const u=near&&t<4?(r()-.5)*2:u0+hu+r()*max(0,u1-u0-2*hu),w=near&&t<4?(r()-.5)*2:w0+hw+r()*max(0,w1-w0-2*hw);
+      if(free(u,w,hu,hw)){used.push([u,w,hu,hw]);return[u,w];}}return null;},
+    box=(u,w,y,du,h2,dw,col)=>{const q=W(u,w);__late.gbBox(g,q[0],y,q[1],du,h2,dw,ry,col);},
+    disc=(u,w,y,rad,col,k=8)=>polyInto(g,Array.from({length:k},(_,j)=>{const a=-j/k*2*PI;return W(u+cos(a)*rad,w+sin(a)*rad);}),y,0,col);
+  const steel=C3(.4,.41,.42),dark=C3(.09,.095,.1),glassC=C3(.1,.14,.18),newer=st===STY.CONDO||st===STY.GLASS||st===STY.DARK||st===STY.GOLD;
+  if(h-b>14&&ar>250&&r()<.75){const pu=1.5+r()*1.3,pw=1.5+r()*1,o=place(pu,pw,true);if(o){box(o[0],o[1],h,pu*2,2.8,pw*2,cap.clone().multiplyScalar(.92));box(o[0],o[1],h+2.8,pu*2+.2,.18,pw*2+.2,cap);}}
+  const kind=r(),big=ar>500&&h-b<30;
+  if(newer&&h-b>10&&ar>220&&kind<.45){ // green roof: sedum beds, a gravel margin left round them
+    const nb=1+floor(r()*3);for(let k=0;k<nb;k++){const hu=min(9,(u1-u0)*(.15+r()*.2)),hw=min(7,(w1-w0)*(.15+r()*.2));if(hu<1.2||hw<1.2)continue;const o=place(hu,hw);if(!o)continue;
+      const gc=[C3(.2,.28,.1),C3(.28,.32,.12),C3(.3,.24,.13),C3(.16,.24,.12)][floor(r()*4)];box(o[0],o[1],h,hu*2+.3,.12,hw*2+.3,C3(.45,.44,.41));
+      const nu=max(1,round(hu/1.6)),nw=max(1,round(hw/1.6)),su=hu*2/nu,sw=hw*2/nw; // laid in trays: mottled greens and reds, gaps between
+      for(let i=0;i<nu;i++)for(let j=0;j<nw;j++){const m=r();box(o[0]-hu+(i+.5)*su,o[1]-hw+(j+.5)*sw,h,su-.12,.2+m*.06,sw-.12,gc.clone().lerp(m<.2?C3(.4,.16,.1):C3(.3,.4,.12),m<.2?.35:m*.25).multiplyScalar(.9+r()*.2));}}}
+  else if(newer&&h-b>10&&ar>180&&kind<.75||st===STY.BRICK&&h-b<16&&ar>90&&kind<.22){ // a patio: deck, planters, umbrellas, loungers
+    const hu=min(7,(u1-u0)*.3),hw=min(4.5,(w1-w0)*.3),o=hu>2&&hw>1.6?place(hu,hw):null;
+    if(o){const [u,w]=o;box(u,w,h,hu*2,.16,hw*2,C3(.4,.29,.2).multiplyScalar(.85+r()*.3));
+      for(const s of[-1,1])box(u,w+s*(hw-.3),h+.16,hu*2-.4,.55,.5,C3(.3,.29,.27));
+      for(let k=0;k<hu/2.2;k++)disc(u-hu+1.2+k*2.2,w+hw-.3,h+.72,.22,C3(.14,.26,.1),6);
+      const ucol=[C3(.85,.84,.8),C3(.15,.45,.5),C3(.65,.16,.12),C3(.2,.22,.25)][floor(r()*4)],nu=hu>4?2:1;
+      for(let k=0;k<nu;k++){const uu=u+(nu>1?(k?1:-1)*hu*.45:0);box(uu,w,h+.16,.06,2.1,.06,dark);disc(uu,w,h+2.26,1.25,ucol);
+        box(uu+.9,w-hw*.55,h+.16,1.8,.32,.6,C3(.78,.77,.73));}}}
+  if(big&&kind>.55){ // skylights in rows
+    const nr=min(4,floor((w1-w0)/7)),nc=min(6,floor((u1-u0)/6));for(let i=0;i<nr;i++)for(let j=0;j<nc;j++){if(r()<.25)continue;
+      const u=u0+(j+.5)*(u1-u0)/nc,w=w0+(i+.5)*(w1-w0)/nr;if(free(u,w,1.6,.8)){used.push([u,w,1.6,.8]);box(u,w,h,3.2,.5,1.6,cap.clone().multiplyScalar(.8));box(u,w,h+.5,2.9,.06,1.3,glassC);}}}
+  if(ar>300&&h-b<40&&r()<.2){ // solar: an array of panel rows tilted to the south (+z), on frames
+    const t=C>=0?1:-1,rows=min(8,floor((w1-w0)*.6/2.2)),L=min(22,(u1-u0)*.6),ar0=rows>1&&L>4?place(L/2,rows*1.1):null;
+    for(let i=0;ar0&&i<rows;i++){const u=ar0[0],w=ar0[1]-rows*1.1+1.1+i*2.2,y0=h+.35,y1=h+1.1,lo=w+t*.8,hi=w-t*.8,col=C3(.05,.07,.15);
+      const a=W(u-L/2,lo),b2=W(u+L/2,lo),c=W(u+L/2,hi),d=W(u-L/2,hi),A=[a[0],y0,a[1]],B=[b2[0],y0,b2[1]],Cc=[c[0],y1,c[1]],D=[d[0],y1,d[1]];
+      g.quad(A,B,Cc,D,nrmOf(A,B,Cc,UP),col);for(const s2 of[-.45,0,.45])box(u+s2*L,hi,h,.08,1.15,.08,steel);}}
+  if(big&&r()<.6){const o=place(2.2,1.3);if(o){box(o[0],o[1],h,4.4,2.1,2.6,C3(.55,.56,.55));for(const s2 of[-1,1])disc(o[0]+s2*1.1,o[1],h+2.11,.75,dark);}} // an air handler
+  let n=ar>120?min(14,1+floor(ar/200)):0; // air-conditioning: a box, one or two dark fan grilles on top, some with a duct
+  for(let k=0;k<n;k++){const du=.7+r()*.9,dw=.5+r()*.5,uh=.9+r()*.6,o=place(du,dw);if(!o)continue;const [u,w]=o,uc=r()<.3?C3(.62,.6,.55):steel;
+    box(u,w,h,du*2,uh,dw*2,uc);const nf=du>1.1?2:1;for(let j=0;j<nf;j++)disc(u+(nf>1?(j?1:-1)*du*.48:0),w,h+uh+.01,min(dw,du/nf)*.78,dark);
+    if(r()<.45){const L=2+r()*4,s2=r()<.5?-1:1,cu=u+s2*(du+L/2);if(free(cu,w,L/2,.3)){used.push([cu,w,L/2,.3]);box(cu,w,h+.35,L,.55,.55,C3(.56,.57,.58));}}}
+  if(old&&h-b<30){const nc=1+floor(r()*2.2);for(let k=0;k<nc;k++){const o=place(.4,.3);if(o){box(o[0],o[1],h,.8,1.3+r()*.8,.6,wallC);box(o[0],o[1],h+1.3,.9,.1,.7,cap.clone().multiplyScalar(.7));}}}
+  for(let k=0,nv=floor(r()*3);k<nv;k++){const o=place(.12,.12);if(o)box(o[0],o[1],h,.16,.6+r()*.6,.16,dark);}
+  if(st===STY.BRICK&&h>12&&h<45&&ar>200&&r()<.18){const x=cx+(r()-.5)*4,z=cz+(r()-.5)*4;if(inPoly(x,z,fp)&&inPoly(x+2.6,z,fp)&&inPoly(x-2.6,z,fp)&&inPoly(x,z+2.6,fp)&&inPoly(x,z-2.6,fp)){const wood=C3(.36,.25,.17);
     for(let k=0;k<4;k++){const a=k*PI/2+PI/4;__late.gbBox(g,x+cos(a)*1.4,h,z+sin(a)*1.4,.18,3.2,.18,0,dark);}
     const R0=1.9,K=12;for(let k=0;k<K;k++){const a0=k/K*2*PI,a1=(k+1)/K*2*PI,P=(a,y)=>[x+cos(a)*R0,y,z+sin(a)*R0],m=(a0+a1)/2;g.quad(P(a0,h+3.2),P(a1,h+3.2),P(a1,h+6.4),P(a0,h+6.4),[cos(m),0,sin(m)],wood);
       g.tri(P(a0,h+6.4),P(a1,h+6.4),[x,h+7.6,z],[cos(m),.8,sin(m)],wood.clone().multiplyScalar(.8));}}}
@@ -620,6 +660,8 @@ function wallDetail(key,v,D){
         for(const [s0,s1] of spans){if(old){slab(e,s0,s1,0,1.4,y-.16,y,C3(.5,.49,.46));slab(e,s0,s1,1.3,1.4,y,y+1,C3(.47,.46,.43));}
           else{slab(e,s0,s1,0,1.5,y-.15,y,C3(.55,.55,.54));slab(e,s0,s1,1.46,1.5,y+1,y+1.05,METAL);}}}}}
 }
+// flat roofs with no colour in the map: mostly gravel grey, white membrane on a share of big low buildings, some dark tar
+function roofTone(hx,ar,H){const k=(hx*7919.3)%1;return k<(ar>600&&H<30?.4:.2)?C3(.48,.48,.47):k>.82?C3(.15,.15,.16):C3(.3,.3,.31).multiplyScalar(.8+hx*.5);}
 const cx0=p=>{let x=0;for(const q of p)x+=q[0];return x/p.length;};
 function addVol(v){
   const p=v.p,n=p.length;if(n<3||v.n==='CN Tower'||v.skip)return;
@@ -641,7 +683,7 @@ function addVol(v){
   let rmax=0;for(const q of p)rmax=max(rmax,hypot(q[0]-cx,q[1]-cz));
   let sh=0;if(n===4)sh=min(hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]));
   // v.rr: colour sampled from the city's aerial photo, which is sunlit and hazy; halving it and restoring some saturation gives the roof's own colour
-  const rc=(LS&&LS[2])||(v.rr?desat(parseCol(v.rcol),-.4).multiplyScalar(.5):parseCol(v.rcol))||(HOUSEK.has(v.k)?C3(.17,.16,.16):st===STY.CN?C3(.85,.85,.85):C3(.3,.3,.31).multiplyScalar(.8+hx*.5));
+  const rc=(LS&&LS[2])||(v.rr?desat(parseCol(v.rcol),-.4).multiplyScalar(.5):parseCol(v.rcol))||(HOUSEK.has(v.k)?C3(.17,.16,.16):st===STY.CN?C3(.85,.85,.85):roofTone(hx,ar,h-b));
   const T=FTILE[st],u0=floor(hx*16)/16,v0=floor((hx*7.31)%1*16)/16;
   const nv=!LS&&FVAR[st]?FVAR[st]:0,vsel=nv?(vr!==undefined?min(vr,nv):floor(hsh(cz*1.37+3.1,cx*.71)*(nv+1))):0,wst=vsel?st+100*vsel:st,wtint=vsel?tint.clone().lerp(WHITE,.6):tint; // one of several facade designs per style
   if(rs===6&&h-b>1){ // skillion: the longest edge is the eave and the roof rises away from it (OSM gives no direction here)
