@@ -306,6 +306,10 @@ const bbMat=new THREE.MeshBasicMaterial({map:bbTex,side:THREE.DoubleSide});
   if(!gb.empty){const m=new THREE.Mesh(gb.geo(),bbMat);scene.add(m);}
 }
 let bbTimer=0;
+// Street lamps are pools painted on the ground, not lights, so at night nothing above the pavement caught their light and trees stood
+// black against the lit walls. Trees get a faint warm glow instead (emissive, its own colours, scaled by night in updateWorldLights)
+const LAMPLIT=[];
+function lampLit(m,k){m.emissive.setRGB(1,.72,.42);if(m.map)m.emissiveMap=m.map;else m.emissive.multiply(m.color);m.emissiveIntensity=0;LAMPLIT.push([m,k]);}
 // Nathan Phillips Square: reflecting pool, arches and the 3D TORONTO sign
 // RINKS: reflecting pools that freeze into skating rinks in winter (src/game/32-winter.js)
 const RINKS=[];
@@ -483,7 +487,7 @@ function detailedTrees(list,barkMat){const r=mkRng(777),rv=(a,b)=>a+r()*(b-a),r2
     g.strokeStyle='rgba(20,35,12,.35)';g.lineWidth=.8;g.beginPath();g.moveTo(-sz,0);g.lineTo(sz,0);g.stroke();g.restore();}
   g.strokeStyle='rgba(60,45,30,.8)';g.lineWidth=2;for(let k=0;k<14;k++){const an=r()*6.283;g.beginPath();g.moveTo(256,256);g.lineTo(256+cos(an)*rv(80,200),256+sin(an)*rv(80,200));g.stroke();}
   const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;lt.anisotropy=8;
-  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.5,roughness:.75,side:THREE.DoubleSide,vertexColors:true});leafMat.defines.LEAFY='';
+  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.5,roughness:.75,side:THREE.DoubleSide,vertexColors:true});leafMat.defines.LEAFY='';lampLit(leafMat,.2);
   leafMat.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -567,8 +571,8 @@ for(const p of MAP.islands){const ar=abs(polyArea(p)),n=min(1400,floor(ar/1400))
   const core=new THREE.IcosahedronGeometry(.95,0),cu=core.attributes.uv;for(let k=0;k<cu.count;k++)cu.setXY(k,.5,.5);cp.push(core.toNonIndexed());
   const cg=mergeGeometries(cp.map(q=>q.index?q.toNonIndexed():q)),cpp=cg.attributes.position,cn=cg.attributes.normal,nv=new THREE.Vector3();
   for(let k=0;k<cpp.count;k++){nv.set(cpp.getX(k),cpp.getY(k)+.7,cpp.getZ(k)).normalize();cn.setXYZ(k,nv.x,nv.y,nv.z);}
-  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});leafMat.defines.LEAFY='';
-  const farCanopy=new THREE.IcosahedronGeometry(2.1,0),farMat=new THREE.MeshStandardMaterial({color:0x2c5223,roughness:1,flatShading:true});
+  const leafMat=new THREE.MeshStandardMaterial({map:lt,alphaTest:.45,roughness:.9,side:THREE.DoubleSide});leafMat.defines.LEAFY='';lampLit(leafMat,.2);
+  const farCanopy=new THREE.IcosahedronGeometry(2.1,0),farMat=new THREE.MeshStandardMaterial({color:0x2c5223,roughness:1,flatShading:true});lampLit(farMat,.2);lampLit(trunkMat,REAL?.2:2); // the plain trunk's glow is tinted by its near-black colour
   const treeItems=(list,trunkOnly)=>list.map(t=>{const y=t.y||0,ry=hsh(t.z,t.x)*6;if(trunkOnly)return{x:t.x,z:t.z,y:y+1.4*t.s,ry,sx:t.s,c:null};const g2=.7+hsh(t.x,t.z)*.4;return{x:t.x,z:t.z,y:y+4.3*t.s,ry,sx:t.s*1.1,sy:t.s,sz:t.s*1.1,c:C3(g2*.9,g2,g2*.8)};});
   chunkedInstanced(trunkGeo,trunkMat,treeItems(TREES,true),false,380,TREE_NEAR);
   chunkedInstanced(cg,leafMat,treeItems(TREES,false),false,480,TREE_NEAR);
@@ -760,7 +764,8 @@ function renderFrame(){if(__gs.qual>0){stepShafts();grade.uniforms.uT.value=(gra
 function updateWorldLights(dt){
   facMats.forEach((m,k)=>m.emissiveIntensity=night*(k===6?.7:1.4));for(const k in facVar)facVar[k].emissiveIntensity=night*1.4;for(const k in lmMats)lmMats[k].emissiveIntensity=night*(k==STY.RTH?.9:k==STY.GALL?1.1:1.4);LMM.glass.emissiveIntensity=night*.8;for(const m of __late.MARQ)m.emissiveIntensity=.35+night*1.1;for(const m of SIGNMATS)m.emissiveIntensity=.08+night*1.1;if(clockMat)clockMat.emissiveIntensity=.05+night*.9;
   bbTimer+=dt;if(bbTimer>7){bbTimer=0;bbTex.offset.y=(bbTex.offset.y+.25)%1;}
-  bbMat.color.setScalar(1.1+night*1.4);
+  bbMat.color.setScalar(1.1-.3*smooth(.25,-.05,sinE)); // dimmed for the dark like real screens: brighter, the bloom swallows the picture
+  for(const [m,k] of LAMPLIT)m.emissiveIntensity=night*k;
   const hue=(__late.G.sigT*.04)%1;cnMat.emissive.setHSL(hue,.85,.5).multiplyScalar(night*.55);
   if(signMat){signMat.emissive.setHSL((hue+.5)%1,.8,.6);signMat.emissiveIntensity=.15+night*2.4;}
   if(cnLights){cnLights.emissive.setHSL(hue,.9,.5).multiplyScalar(night*.45);}

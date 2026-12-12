@@ -7,11 +7,11 @@ import * as WI from '../winter.js';
 
 /* ============================== sky ============================== */
 const skyU={uZen:{value:C3(.16,.34,.8)},uHor:{value:C3(.62,.76,.95)},uSun:{value:C3(1,.95,.85)},uCloud:{value:C3(1,1,1)},
-  uSunDir:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uTime:{value:0},uCov:{value:.35},uOvc:{value:0}};
+  uSunDir:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uTime:{value:0},uCov:{value:.35},uOvc:{value:0},uK:{value:1}};
 const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
   fragmentShader:`
-  uniform vec3 uZen,uHor,uSun,uCloud,uSunDir;uniform float uStars,uTime,uCov,uOvc;varying vec3 vDir;
+  uniform vec3 uZen,uHor,uSun,uCloud,uSunDir;uniform float uStars,uTime,uCov,uOvc,uK;varying vec3 vDir;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -44,7 +44,7 @@ const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWr
     col+=uSun*pow(sd,1400.)*35.*(1.-c)*(1.-uOvc);
     // overcast: everything slides toward a flat, bright grey
     float l=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(l)*vec3(.95,.97,1.),uOvc*.75);
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(col*uK,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`});
@@ -60,7 +60,11 @@ const envScene=new THREE.Scene();{const d2=new THREE.Mesh(domeGeo,skyMat);d2.sca
 // that in three r160 (pinned in index.html), so its target allocation hands back ours after the first time.
 const pmrem=new THREE.PMREMGenerator(renderer);
 let envRT=null;{const alloc=pmrem._allocateTargets.bind(pmrem);pmrem._allocateTargets=()=>envRT||(envRT=alloc());}
-function updateEnv(){pmrem.fromScene(envScene,0,0.1,3000);scene.environment=envRT.texture;}
+// The reflection map is also the city's skylight (every standard material's ambient light). In full sun it's drawn at about half
+// strength (ENV.k, set by updateSky): at full strength the shade under a building was nearly as bright as the sunlit pavement and
+// the whole city looked overcast. Low sun, cloud and night keep it all, and interiors (their own lighting) always do
+function updateEnv(){skyU.uK.value=__gs.IN?1:ENV.k;ENV.in=!!__gs.IN;pmrem.fromScene(envScene,0,0.1,3000);skyU.uK.value=1;scene.environment=envRT.texture;}
+const ENV={k:1,in:false};
 
 const sun=new THREE.DirectionalLight(0xffffff,3);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -68,10 +72,11 @@ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.35;
 scene.add(sun,sun.target);
 const hemi=new THREE.HemisphereLight(0xbfd4ff,0x3a332b,0.4);scene.add(hemi);
+const LAMPLIT=C3(.34,.2,.08);
 
 const SKY={
   day:{zen:C3(.16,.34,.8),hor:C3(.62,.76,.95),cloud:C3(1,1,1),sun:C3(1,.95,.85)},
-  twi:{zen:C3(.13,.16,.36),hor:C3(.95,.5,.28),cloud:C3(.9,.52,.42),sun:C3(1,.5,.2)},
+  twi:{zen:C3(.2,.19,.36),hor:C3(.95,.5,.28),cloud:C3(.9,.52,.42),sun:C3(1,.5,.2)},
   night:{zen:C3(.008,.012,.03),hor:C3(.025,.035,.07),cloud:C3(.03,.04,.06),sun:C3(.5,.6,.8)}};
 const mix3=(o,a,b,c,wa,wb,wc)=>o.setRGB(a.r*wa+b.r*wb+c.r*wc,a.g*wa+b.g*wb+c.g*wc,a.b*wa+b.b*wb+c.b*wc);
 const sunDir=new THREE.Vector3();let night=0,sinE=1;
@@ -89,13 +94,14 @@ function updateSky(time){
   if(sinE>=-0.04){ld.copy(sunDir);if(ld.y<.03){ld.y=.03;ld.normalize();}}
   else{ld.set(-sunDir.x,max(.25,-sunDir.y),-sunDir.z).normalize();}
   mix3(sun.color,SKY.day.sun,SKY.twi.sun,SKY.night.sun,wd,wt,wn);
-  sun.intensity=wd*3.3+wt*0.9*smooth(-.04,.05,sinE)+wn*0.35;
+  sun.intensity=wd*4.1+wt*1.4*smooth(-.04,.05,sinE)+wn*0.35;
   hemi.color.copy(skyU.uZen.value).lerp(C3(.3,.38,.62),.35+wn*.5);
-  hemi.intensity=.12+wn*1.0;
+  hemi.intensity=.12+wd*.08+wn*1.0;
+  if(!__gs.IN)hemi.groundColor.setRGB(.045,.035,.025).lerp(LAMPLIT,wn); // at night the ground is lit by the street lamps: trees and walls catch it from below
   scene.fog.color.copy(skyU.uHor.value);
-  renderer.toneMappingExposure=1+wn*.25;
+  renderer.toneMappingExposure=1-wd*.15*(1-WX.ovc)+wn*.25; // a camera exposes down a little for full sun
   // weather on top of the time of day: cloud cover dims and softens the sun, overcast fills in skylight, rain thickens the haze
-  const o=WX.ovc,r=WX.rain;skyU.uCov.value=WX.cov;skyU.uOvc.value=o;
+  const o=WX.ovc,r=WX.rain;skyU.uCov.value=WX.cov;skyU.uOvc.value=o;ENV.k=1-.45*wd*(1-o);if(ENV.in!==!!__gs.IN)__gs.envTimer=99;
   sun.intensity*=1-.82*o;hemi.intensity+=o*(.55*wd+.1);hemi.color.lerp(C3(.78,.8,.84).multiplyScalar(wd+.15),o*.6);
   skyU.uCloud.value.multiplyScalar(1-.35*o*wd);skyU.uZen.value.lerp(C3(.42,.46,.52).multiplyScalar(wd*.9+.08),o*.8);skyU.uHor.value.lerp(C3(.6,.63,.68).multiplyScalar(wd*.9+.06),o*.8);
   const sn=WX.snow;hemi.intensity+=sn*.25*wd;
