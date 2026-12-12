@@ -675,6 +675,9 @@ const facMats=[...FT,STX].map(facMat);
 const lmMats={};for(const k in LT)lmMats[k]=facMat(LT[k]);
 // windows with rooms behind them ("interior mapping"): every 3 m x 1-floor window cell gets a box room traced in the shader — floor, ceiling,
 // side walls, a back wall with furniture, some blinds half down. Office curtain walls stay mirror-ish; brick/stone/condo windows are clear glass.
+// Glass reflects like glass, not like metal: an untinted reflectance (4.5% for clear windows, up to ~20% and faintly tinted for coated
+// office glass) that rises to a mirror at grazing angles, so towers seen side-on pick up the sky and the sunset; the room behind dims by
+// what's reflected. Each panel is a touch more or less smooth, as real curtain-wall panels are never quite flat.
 // Window reveals: on brick, stone and slab-block walls the glass sits uRev metres back. A ray that would reach the glass plane outside the
 // opening has hit the side of the opening first, so it shows wall (shaded: dark soffit above, lit sill below). Weathering: dirt splashed up
 // near the ground, streaks running down from the window sills, a broad mottle so big walls aren't one flat colour.
@@ -684,7 +687,7 @@ function facadeFX(mat,st,rev){const prev=mat.onBeforeCompile,tile=FTILE[st],vis=
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 uniform vec4 uCell;uniform vec2 uRev;float fxH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453);}
 float fxN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fxH(i),fxH(i+vec2(1,0)),f.x),mix(fxH(i+vec2(0,1)),fxH(i+vec2(1,1)),f.x),f.y);}
-vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
+vec3 roomRad=vec3(0.),roomAlb=vec3(0.),glassF0=vec3(.045);float glassK=0.,roomShape=1.,revK=0.,glassR=.06;`)
     .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
 {float gmask=1.-texture2D(roughnessMap,vRoughnessMapUv).r;
  float bl=smoothstep(.3,.45,dot(diffuseColor.rgb,vec3(.3,.59,.11)));
@@ -731,15 +734,20 @@ vec3 roomRad=vec3(0.),roomAlb=vec3(0.);float glassK=0.,roomShape=1.,revK=0.;`)
   float blind=h3<.3?.25+h2*.6:0.;float bnd=clamp((f.y-(1.-blind))/max(cpp.y,1e-4)+.5,0.,1.)*step(.02,blind);   // blinds lowered from the top of the window, the edge one pixel soft
   bnd=mix(bnd,.165,aaK);h1=mix(h1,.5,aaK);   // on average 30% of windows have blinds, down 55%: .165 of the glass
   glassK=gmask*(1.-bl)*(1.-bnd)*(1.-rv);revK=rv;roomAlb=alb*depthF;roomShape=shp;
-  metalnessFactor=mix(metalnessFactor,uCell.w,glassK);
-  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.12,glassK);
+  {float cg=clamp(uCell.w/.7,0.,1.),lg=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   glassF0=mix(vec3(.045),clamp(diffuseColor.rgb/max(lg,.08)*.2,0.,.4),cg);glassR=.05+.07*mix(h2,.5,aaK);}
+  metalnessFactor=mix(metalnessFactor,0.,glassK);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.12*(1.-uCell.w*.75),glassK);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.76,.7)*(.85+.2*h1),gmask*bnd*(1.-bl)*(1.-rv));}}`)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 totalEmissiveRadiance*=1.-revK;
 if(glassK>0.){float day=uAtB.z*(1.-.45*uAtB.w);
   vec3 lit=totalEmissiveRadiance;
-  roomRad=roomAlb*(day*vec3(.085,.085,.09)*mix(1.,roomShape,.3)+lit*roomShape*1.05+vec3(.003,.003,.004));
-  totalEmissiveRadiance=mix(totalEmissiveRadiance,roomRad*uCell.z,glassK);}`);};
+  float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.),fr=max(pow(1.-nv,5.),dot(glassF0,vec3(.3,.59,.11)));
+  roomRad=roomAlb*(day*vec3(.085,.085,.09)*mix(1.,roomShape,.3)+lit*roomShape*1.05+vec3(.003,.003,.004))*(1.-fr);
+  totalEmissiveRadiance=mix(totalEmissiveRadiance,roomRad*uCell.z,glassK);}`)
+    .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+if(glassK>0.){material.specularColor=mix(material.specularColor,glassF0,glassK);material.roughness=mix(material.roughness,glassR,glassK);}`);};
   mat.customProgramCacheKey=()=>'fx'+st+(prev?prev.toString().length:0);return mat;}
 realWall(facMats[1],'white_sandstone_blocks_02',FTILE[1],.85);realWall(facMats[2],'red_brick_03',FTILE[2],1);realWall(facMats[3],'concrete_wall_008',FTILE[3],.45);
 realWall(lmMats[STY.ARCH],'large_sandstone_blocks',FTILE[STY.ARCH],.8);for(const s of[STY.RIB,STY.BRUT,STY.STAD])realWall(lmMats[s],'concrete_wall_008',FTILE[s],.6);

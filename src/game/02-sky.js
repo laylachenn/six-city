@@ -7,11 +7,11 @@ import * as WI from '../winter.js';
 
 /* ============================== sky ============================== */
 const skyU={uZen:{value:C3(.16,.34,.8)},uHor:{value:C3(.62,.76,.95)},uSun:{value:C3(1,.95,.85)},uCloud:{value:C3(1,1,1)},
-  uSunDir:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uTime:{value:0},uCov:{value:.35},uOvc:{value:0},uK:{value:1}};
+  uSunDir:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uTime:{value:0},uCov:{value:.35},uOvc:{value:0},uCool:{value:0}};
 const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
   fragmentShader:`
-  uniform vec3 uZen,uHor,uSun,uCloud,uSunDir;uniform float uStars,uTime,uCov,uOvc,uK;varying vec3 vDir;
+  uniform vec3 uZen,uHor,uSun,uCloud,uSunDir;uniform float uStars,uTime,uCov,uOvc,uCool;varying vec3 vDir;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -26,6 +26,8 @@ const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWr
     float sd=max(dot(d,uSunDir),0.);
     // Mie glow around the sun + a brighter, warmer horizon toward it
     col+=uSun*(pow(sd,8.)*.35+pow(sd,2.)*.08)*(1.-h*.6)*(1.-uOvc*.7);
+    // by day the low sky away from the sun is a little cooler (the city's haze matches it: src/game/01-core.js)
+    col*=mix(vec3(1.),vec3(.86,.94,1.08),uCool*(1.-sd)*(1.-sd)*(1.-h)*(1.-h));
     float c=0.;vec3 cc=vec3(0.);
     if(d.y>.005){
       vec2 uv=d.xz/(d.y+.12)*1.1+uTime*vec2(.006,.002);
@@ -44,7 +46,7 @@ const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWr
     col+=uSun*pow(sd,1400.)*35.*(1.-c)*(1.-uOvc);
     // overcast: everything slides toward a flat, bright grey
     float l=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(l)*vec3(.95,.97,1.),uOvc*.75);
-    gl_FragColor=vec4(col*uK,1.);
+    gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`});
@@ -60,11 +62,7 @@ const envScene=new THREE.Scene();{const d2=new THREE.Mesh(domeGeo,skyMat);d2.sca
 // that in three r160 (pinned in index.html), so its target allocation hands back ours after the first time.
 const pmrem=new THREE.PMREMGenerator(renderer);
 let envRT=null;{const alloc=pmrem._allocateTargets.bind(pmrem);pmrem._allocateTargets=()=>envRT||(envRT=alloc());}
-// The reflection map is also the city's skylight (every standard material's ambient light). In full sun it's drawn at about half
-// strength (ENV.k, set by updateSky): at full strength the shade under a building was nearly as bright as the sunlit pavement and
-// the whole city looked overcast. Low sun, cloud and night keep it all, and interiors (their own lighting) always do
-function updateEnv(){skyU.uK.value=__gs.IN?1:ENV.k;ENV.in=!!__gs.IN;pmrem.fromScene(envScene,0,0.1,3000);skyU.uK.value=1;scene.environment=envRT.texture;}
-const ENV={k:1,in:false};
+function updateEnv(){pmrem.fromScene(envScene,0,0.1,3000);scene.environment=envRT.texture;}
 
 const sun=new THREE.DirectionalLight(0xffffff,3);
 sun.castShadow=true;{const m=QUAL[__gs.qual].shadow||2048;sun.shadow.mapSize.set(m,m);} // the quality preset's size (src/game/08-input.js changes it later)
@@ -123,14 +121,19 @@ function updateSky(time){
   scene.fog.color.copy(skyU.uHor.value);
   renderer.toneMappingExposure=1-wd*.15*(1-WX.ovc)+wn*.25; // a camera exposes down a little for full sun
   // weather on top of the time of day: cloud cover dims and softens the sun, overcast fills in skylight, rain thickens the haze
-  const o=WX.ovc,r=WX.rain;skyU.uCov.value=WX.cov;skyU.uOvc.value=o;ENV.k=1-.45*wd*(1-o);if(ENV.in!==!!__gs.IN)__gs.envTimer=99;
+  const o=WX.ovc,r=WX.rain;skyU.uCov.value=WX.cov;skyU.uOvc.value=o;
+  // The reflection map is also the city's skylight (every standard material's ambient light). In full sun that diffuse part is about
+  // half strength (ATM.E[0]; src/game/01-core.js): at full strength the shade under a building was nearly as bright as the sunlit
+  // pavement and the city looked overcast. Low sun, cloud and night keep it all, and so do interiors. Reflections always keep it all.
+  // Cloud shadows (E[1-3]): the sky's cover, drifting with its clock, strongest in clear weather (overcast already hides the sun)
+  const IN=!!__gs.IN;ATM.E[0]=IN?1:1-.45*wd*(1-o);ATM.E[1]=WX.cov;ATM.E[2]=skyU.uTime.value;ATM.E[3]=IN?0:.6*(1-o);
   sun.intensity*=1-.82*o;hemi.intensity+=o*(.55*wd+.1);hemi.color.lerp(C3(.78,.8,.84).multiplyScalar(wd+.15),o*.6);
   skyU.uCloud.value.multiplyScalar(1-.35*o*wd);skyU.uZen.value.lerp(C3(.42,.46,.52).multiplyScalar(wd*.9+.08),o*.8);skyU.uHor.value.lerp(C3(.6,.63,.68).multiplyScalar(wd*.9+.06),o*.8);
   const sn=WX.snow;hemi.intensity+=sn*.25*wd;
   scene.fog.color.copy(skyU.uHor.value).lerp(C3(.8,.82,.86).multiplyScalar(wd*.85+.1),min(1,sn*.6));scene.fog.density=.00042*(1+o*.5+r*.8+sn*2.2);
   ATM.A[0]=skyU.uSunDir.value.x;ATM.A[1]=skyU.uSunDir.value.y;ATM.A[2]=skyU.uSunDir.value.z;ATM.A[3]=55+o*40;
   const glow=(wd*.32+wt*.9)*(1-o*.85)*(sinE>-.05?1:0);ATM.C[0]=skyU.uSun.value.r;ATM.C[1]=skyU.uSun.value.g*.92;ATM.C[2]=skyU.uSun.value.b*.8;ATM.C[3]=glow;
-  ATM.B[1]=r;ATM.B[2]=wd;ATM.B[3]=o;
+  ATM.B[1]=r;ATM.B[2]=wd;ATM.B[3]=o;skyU.uCool.value=wd*(1-o);
 }
 /* --- weather: clear → cloudy → rain and back, drifting on its own (Y cycles it by hand). Wetness lags the rain: streets soak in ~30 s and dry over minutes.
    In the cold (src/winter.js) rain comes down as snow, which piles up (WX.cover) and makes the roads slippery (WX.slick). SEASON is kept up to date by

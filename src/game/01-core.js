@@ -87,14 +87,21 @@ const MAXANISO=renderer.capabilities.getMaxAnisotropy();
 /* ============================== atmosphere: height fog with sun glow (aerial perspective) + rain-wet streets, in every built-in material ==============================
    Three float arrays are shared by reference by every material (UniformsUtils.clone keeps typed arrays as-is), so one write a frame reaches all of them.
    uAtA = sun direction xyz, haze scale height · uAtB = wetness, rain, daylight, overcast · uAtC = sun glow colour rgb, glow strength
-   uAtD = the season (src/winter.js): snow on the ground, slush on the roads, leaves gone, leaves turned */
-const ATM={A:new Float32Array([0,1,0,70]),B:new Float32Array(4),C:new Float32Array(4),D:new Float32Array(4)};
-for(const k of['standard','physical','basic','lambert','phong','toon','matcap','points','sprite'])if(THREE.ShaderLib[k])Object.assign(THREE.ShaderLib[k].uniforms,{uAtA:{value:ATM.A},uAtB:{value:ATM.B},uAtC:{value:ATM.C},uAtD:{value:ATM.D}});
+   uAtD = the season (src/winter.js): snow on the ground, slush on the roads, leaves gone, leaves turned
+   uAtE = skylight (diffuse) strength, cloud cover, cloud drift time (s), cloud shadow strength (src/game/02-sky.js) · uAtCloud: the cloud noise */
+const ATM={A:new Float32Array([0,1,0,70]),B:new Float32Array(4),C:new Float32Array(4),D:new Float32Array(4),E:new Float32Array([1,.36,0,0])};
+// cloud shadows: a tileable value-noise texture (3 octaves, its own hash so the seeded random stream is untouched), sampled where the
+// sun's ray from each lit point meets a cloud layer 1.5 km up
+const CLOUDTEX=(()=>{const S=128,d=new Uint8Array(S*S*4),h=(x,y,P)=>{x=((x%P)+P)%P;y=((y%P)+P)%P;let n=(x*374761393+y*668265263+P*1442695041)|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296;};
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=0,a=.55;for(const P of[6,12,24]){const fx=x/S*P,fy=y/S*P,ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,w=fy-iy,su=u*u*(3-2*u),sw=w*w*(3-2*w);
+    v+=a*((h(ix,iy,P)*(1-su)+h(ix+1,iy,P)*su)*(1-sw)+(h(ix,iy+1,P)*(1-su)+h(ix+1,iy+1,P)*su)*sw);a*=.5;}const b=Math.round(Math.min(1,v/.9625)*255),i=(y*S+x)*4;d[i]=d[i+1]=d[i+2]=b;d[i+3]=255;}
+  const t=new THREE.DataTexture(d,S,S);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;})();
+for(const k of['standard','physical','basic','lambert','phong','toon','matcap','points','sprite'])if(THREE.ShaderLib[k])Object.assign(THREE.ShaderLib[k].uniforms,{uAtA:{value:ATM.A},uAtB:{value:ATM.B},uAtC:{value:ATM.C},uAtD:{value:ATM.D},uAtE:{value:ATM.E},uAtCloud:{value:CLOUDTEX}});
 {const SC=THREE.ShaderChunk;
 SC.fog_pars_vertex='#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogW;\n#endif';
 SC.fog_vertex='#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogW=transpose(mat3(viewMatrix))*(mvPosition.xyz-viewMatrix[3].xyz);\n#endif';
 SC.fog_pars_fragment=`#ifdef USE_FOG
-uniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogW;uniform vec4 uAtA,uAtB,uAtC,uAtD;
+uniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogW;uniform vec4 uAtA,uAtB,uAtC,uAtD,uAtE;uniform sampler2D uAtCloud;
 #ifdef FOG_EXP2
 uniform float fogDensity;
 #else
@@ -102,7 +109,22 @@ uniform float fogNear;uniform float fogFar;
 #endif
 float atmH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float atmN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(atmH(i),atmH(i+vec2(1,0)),f.x),mix(atmH(i+vec2(0,1)),atmH(i+vec2(1,1)),f.x),f.y);}
+// sunlight let through the clouds at world point p: follow the sun up to the cloud layer, read the drifting noise there
+float cloudSh(vec3 p){if(uAtE.w<.001)return 1.;vec3 L=uAtA.xyz;vec2 q=(p.xz+L.xz*(1500.-p.y)/max(L.y,.1))/2400.+uAtE.z*vec2(.0034,.0012);
+ float n=(texture2D(uAtCloud,q).r*.7+texture2D(uAtCloud,q*2.3+.37).r*.3-.55)*2.4+.5,t=.5+(.5-uAtE.y)*.9; // stretched: the octaves average toward the middle
+ return 1.-uAtE.w*smoothstep(t-.07,t+.07,n);} // about the cloud cover's share of the ground is in shade
 #endif`;
+// the sky's reflection map lights everything twice: as diffuse skylight (scaled by uAtE.x: about half in full sun, src/game/02-sky.js)
+// and as reflections, which stay at full strength (a mirror image of the sky is as bright as the sky); clouds pass over the sun
+SC.lights_fragment_maps=SC.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );',`#ifdef USE_FOG
+		iblIrradiance += getIBLIrradiance( geometryNormal )*uAtE.x;
+		#else
+		iblIrradiance += getIBLIrradiance( geometryNormal );
+		#endif`);
+SC.lights_fragment_begin=SC.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
+		#ifdef USE_FOG
+		directLight.color*=cloudSh(vFogW);
+		#endif`);
 SC.fog_fragment=`#ifdef USE_FOG
 {vec3 fd=vFogW-cameraPosition;float fl=max(length(fd),1e-3);vec3 fv=fd/fl;
 #ifdef FOG_EXP2
@@ -113,8 +135,11 @@ SC.fog_fragment=`#ifdef USE_FOG
 #else
  float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
 #endif
- float sg=pow(max(dot(fv,uAtA.xyz),0.),5.)*uAtC.w;
- gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uAtC.rgb*sg,fogFactor);}
+ // the haze takes the sky's own horizon colour in that direction (src/game/02-sky.js: brighter and warmer toward the sun, a little
+ // cooler and bluer away from it by day), so distant towers fade into the sky behind them, plus the in-scattered glow toward the sun
+ float sd=max(dot(fv,uAtA.xyz),0.),sh=uAtB.z*(1.-uAtB.w);
+ vec3 hz=fogColor*mix(vec3(1.),vec3(.86,.94,1.08),sh*(1.-sd)*(1.-sd))+uAtC.rgb*((pow(sd,8.)*.35+pow(sd,2.)*.08)*(1.-uAtB.w*.7)+pow(sd,5.)*uAtC.w*.6);
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,hz,fogFactor);}
 #endif`;
 // wet streets: flat ground goes darker and glossy, with puddles that turn into mirrors of the sky
 // snow: anything facing up turns white in drifts (roads, marked SNOW_ROAD, get grey slush with dark wet wheel paths instead); NO_SNOW opts out
