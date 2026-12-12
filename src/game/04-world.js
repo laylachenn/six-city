@@ -218,9 +218,42 @@ for(const b of BASINS){rasterPoly(b,0);lkRaster(LAND,b,0);lkRaster(ISLE,b,0);} /
 
 /* --- ground, lake, islands --- */
 const PV=REAL?{map:realTex('concrete_pavement',3/REAL_SIZE.concrete_pavement),nrm:realTex('concrete_pavement',3/REAL_SIZE.concrete_pavement,'nor')}:paverTexture();PV.map.repeat.set(REAL?3/1.8:1,REAL?3/1.8:1);PV.nrm.repeat.copy(PV.map.repeat);
-const waterMat=new THREE.MeshStandardMaterial({color:0x0d3a4c,roughness:.14,metalness:.75,normalMap:waterNormal(),normalScale:new THREE.Vector2(.22,.22)});
-waterMat.normalMap.repeat.set(420,420);waterMat.normalMap.anisotropy=MAXANISO;
-{const m=new THREE.Mesh(new THREE.PlaneGeometry(24000,24000).rotateX(-PI/2),waterMat);m.position.y=-.9;scene.add(m);}
+// Water: one wave normal map read four times in world space, at 6.5 to 140 m, each turned and drifting its own way, so the lake has no
+// visible tile (one 57 m tile repeated was a blue grid to the horizon from the air). Waves too small to resolve at a pixel fade out and
+// become roughness instead (lost), so far water turns to a soft sheen rather than sparkle. It reflects like water, not metal: untinted,
+// faint looking down and a mirror toward the horizon (the sky, the sunset, a glitter path under the sun), over a dark green-blue body.
+// Every clone (harbour slips, fountains, pools) gets the same shader. WT is its clock (src/game/28-main.js)
+const WT={value:0};
+function waterFX(m){m.onBeforeCompile=sh=>{sh.uniforms.uWT=WT;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWT;').replace('#include <normal_fragment_maps>',`#ifdef USE_FOG
+{vec2 p=vFogW.xz,s=vec2(0.);float lost=0.;
+#define WL(L,a,v,amp) {vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p/L+v*uWT;vec2 f=fwidth(q);float k=smoothstep(.012,.09,max(f.x,f.y));s+=(texture2D(normalMap,q).xy*2.-1.)*amp*(1.-k);lost+=amp*k;}
+ WL(140.,0.,vec2(.0016,.0011),.5) WL(57.,1.1,vec2(-.0021,.0035),.42) WL(19.,2.3,vec2(.006,-.004),.32) WL(6.5,4.,vec2(-.012,-.009),.22)
+ // seen at a low angle the steep faces hide behind the crests: flatten the slopes as the view gets shallower. And no wave reflects
+ // below the horizon: the sky map's underside is dark ground, which showed as dark blobs ringed by the horizon band, where a real
+ // wave would show more water out toward the horizon
+ vec3 V=normalize(cameraPosition-vFogW);s*=mix(.3,1.,smoothstep(.03,.3,V.y));
+ vec3 wn=normalize(vec3(s.x*normalScale.x,1.,s.y*normalScale.y)),rf=reflect(-V,wn);
+ if(rf.y<.04){rf.y=.04;wn=normalize(V+normalize(rf));}
+ normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
+ roughnessFactor=clamp(roughnessFactor+lost*.075,.045,.22);}
+#else
+#include <normal_fragment_maps>
+#endif`);};return m;}
+// the wave normal map: 48 waves in every direction (a little stronger along the wind), amplitude falling with frequency as real wind
+// waves do, so no lattice shows when the layers are seen from far off. Its own random numbers: the game's seeded stream is untouched
+const WAVES=(()=>{const S=256,d=new Uint8Array(S*S*4),W=[];let st=90210;const rn=()=>((st=Math.imul(st^(st>>>15),2246822519)+1013904223|0)>>>0)/4294967296;
+  while(W.length<48){const fx=Math.round((rn()*2-1)*18),fy=Math.round((rn()*2-1)*18),k=Math.hypot(fx,fy);if(k<2||k>18)continue;
+    const along=Math.abs(fx*.8+fy*.6)/k;W.push([fx,fy,(.5+.5*along)*Math.pow(k,-1.5)*(.6+.8*rn()),rn()*6.2832]);}
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){let dx=0,dy=0;for(const[fx,fy,am,ph]of W){const q=Math.cos(6.2832*(fx*x+fy*y)/S+ph)*am*6.2832;dx+=q*fx;dy+=q*fy;}
+    dx*=.08;dy*=.08;const l=Math.hypot(dx,dy,1),i=(y*S+x)*4;d[i]=(-dx/l*.5+.5)*255;d[i+1]=(-dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=255;}
+  const t=new THREE.DataTexture(d,S,S);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=MAXANISO;t.needsUpdate=true;return t;})();
+waterNormal(); // still made, unused: it draws from the seeded random stream, and everything placed after it must stay where it is
+const waterMat=waterFX(new THREE.MeshStandardMaterial({color:0x0b2c34,roughness:.05,metalness:0,normalMap:WAVES,normalScale:new THREE.Vector2(.45,.45)}));
+waterMat.clone=function(){return waterFX(THREE.MeshStandardMaterial.prototype.clone.call(this));};
+// the lake is one plane under the whole city: drawn after the rest of the opaque scene, the depth test skips it wherever ground,
+// streets or buildings already cover it, instead of running the wave shader there and painting over it
+{const m=new THREE.Mesh(new THREE.PlaneGeometry(24000,24000).rotateX(-PI/2),waterMat);m.position.y=-.9;m.renderOrder=1;scene.add(m);}
 // open ground is lawn; the dense cores (Financial District to the Annex, Yonge & Eglinton, North York Centre) are paved
 const PAVED=[[-1250,-2350,1250,1400],[350,-6450,850,-5850],[1050,-13300,1800,-12100]];
 let landMat=null;
@@ -776,4 +809,4 @@ class MeshBag{ // merges three.js primitives per material so a landmark costs a 
 }
 
 await stage(.5,'Raising landmarks');
-export { BASINS, BRAND, CULL, shadowOnly, FTILE, GB, HK, MeshBag, ONE, PO, PV, SH, SIGNMATS, STX, STY, UP, WHITE, XAX, YAX, ZONES, _e, _lp, _lq, _m, _q, _s, _v, addCircle, addDecal, addVol, archOf, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, cutLine, decalMat, edgePt, facMats, facVar, flat, grassTex, hAdd, hkey, hsh, inPoly, landMat, lmMats, lmMeshes, mat4, pm4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, pickStyle, plainMat, polyArea, polyCen, polyInto, pushOut, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt };
+export { WT, BASINS, BRAND, CULL, shadowOnly, FTILE, GB, HK, MeshBag, ONE, PO, PV, SH, SIGNMATS, STX, STY, UP, WHITE, XAX, YAX, ZONES, _e, _lp, _lq, _m, _q, _s, _v, addCircle, addDecal, addVol, archOf, bgb, capRing, chunkedInstanced, cnMat, cullTick, cumOf, cutLine, decalMat, edgePt, facMats, facVar, flat, grassTex, hAdd, hkey, hsh, inPoly, landMat, lmMats, lmMeshes, mat4, pm4, meshesOf, nearestEdge, nodesNear, nrmOf, ntAdd, ntHit, offsetLine, onIsland, onWater, parseCol, pickStyle, plainMat, polyArea, polyCen, polyInto, pushOut, ringOff, solidAt, walkable, wallQ, waterMat, zoneAt };
