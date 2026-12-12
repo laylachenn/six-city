@@ -2,7 +2,7 @@
 import './01-core.js';
 import * as THREE from 'three';
 import { __gs } from './shared.js';
-import { ATM, C3, PI, cos, max, min, renderer, rnd, rpick, rr, scene, sin, smooth, stage } from './01-core.js';
+import { ATM, C3, PI, QUAL, cos, max, min, renderer, rnd, rpick, rr, scene, sin, smooth, stage } from './01-core.js';
 import * as WI from '../winter.js';
 
 /* ============================== sky ============================== */
@@ -67,9 +67,31 @@ function updateEnv(){skyU.uK.value=__gs.IN?1:ENV.k;ENV.in=!!__gs.IN;pmrem.fromSc
 const ENV={k:1,in:false};
 
 const sun=new THREE.DirectionalLight(0xffffff,3);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-{const s=sun.shadow.camera;s.left=-130;s.right=130;s.top=130;s.bottom=-130;s.near=1;s.far=1600;}
-sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.35;
+sun.castShadow=true;{const m=QUAL[__gs.qual].shadow||2048;sun.shadow.mapSize.set(m,m);} // the quality preset's size (src/game/08-input.js changes it later)
+// The shadow camera sits 700 m toward the sun from the ground (fitSun) and looks 60 m past it. The bias is in units of that depth
+// range: it was -0.0004 of 1600 m, 64 cm along the light, so nothing within 64 cm of the ground (feet, kerbs, low walls) shadowed
+// it and people's shadows started a metre from their feet. Now ~4 cm; the normal bias keeps sloped surfaces from shadowing themselves
+{const s=sun.shadow.camera;s.left=-130;s.right=130;s.top=130;s.bottom=-130;s.near=1;s.far=760;}
+sun.shadow.bias=-0.00005;sun.shadow.normalBias=0.35;
+// The shadow map covers a square on the ground, fitted to the view each frame (fitSun, from the main loop): it sits mostly ahead of
+// the camera instead of centred on the player (half of it was behind the camera, where nothing is seen), it's small on foot and grows
+// with the camera's height (SHFIT.levels: [height above the player, half the square's side in m], switched with a little hysteresis
+// so the texel size doesn't flicker), and it moves in whole texels so shadow edges don't crawl as you walk. The normal bias scales
+// with the texel (SHFIT.bias texels): a fixed 35 cm lifted small shadows off people's feet once texels got finer
+const SHFIT={levels:[[0,90],[25,120],[70,170],[160,260]],ahead:.55,bias:2.75,lv:-1,half:0};
+const _fc=new THREE.Vector3(),_fx=new THREE.Vector3(),_fy=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+function fitSun(camT,cam){
+  const L=SHFIT.levels,h=cam.position.y-camT.y;let lv=SHFIT.lv<0?0:SHFIT.lv;
+  while(lv+1<L.length&&h>L[lv+1][0]+4)lv++;while(lv>0&&h<L[lv][0]-4)lv--;
+  const half=L[lv][1],sc=sun.shadow.camera;
+  if(lv!==SHFIT.lv||half!==SHFIT.half){SHFIT.lv=lv;SHFIT.half=half;sc.left=sc.bottom=-half;sc.right=sc.top=half;sc.updateProjectionMatrix();}
+  const texel=2*half/sun.shadow.mapSize.x;sun.shadow.normalBias=SHFIT.bias*texel;
+  let fx=camT.x-cam.position.x,fz=camT.z-cam.position.z;const fl=Math.hypot(fx,fz);if(fl>1e-3){fx/=fl;fz/=fl;}else{fx=fz=0;}
+  _fc.set(camT.x+fx*half*SHFIT.ahead,0,camT.z+fz*half*SHFIT.ahead);
+  // the shadow camera's own axes (it looks from the sun down at the target, up = +y): snap the centre to its texel grid
+  const d=skyU.uSunDir.value;_fx.crossVectors(_up,d).normalize();_fy.crossVectors(d,_fx);
+  const ox=_fc.dot(_fx),oy=_fc.dot(_fy);_fc.addScaledVector(_fx,Math.round(ox/texel)*texel-ox).addScaledVector(_fy,Math.round(oy/texel)*texel-oy);
+  sun.target.position.copy(_fc);sun.position.copy(d).multiplyScalar(700).add(_fc);}
 scene.add(sun,sun.target);
 const hemi=new THREE.HemisphereLight(0xbfd4ff,0x3a332b,0.4);scene.add(hemi);
 const LAMPLIT=C3(.34,.2,.08);
@@ -167,4 +189,4 @@ function stepRain(dt){const u=rainMesh.material.uniforms;u.uT.value+=dt;u.uAmt.v
   const bl=max(0,WX.snow-1)/.6;v.uWind.value.set(.6+bl*7,.3+bl*3);v.uCol.value.setRGB(.95,.96,1).multiplyScalar(.35+day*.75);}
 
 await stage(.2,'Painting textures');
-export { SEASON, WX, WXM, dome, hemi, night, setWeather, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky };
+export { SEASON, SHFIT, WX, WXM, dome, fitSun, hemi, night, setWeather, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky };

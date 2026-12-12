@@ -3,7 +3,7 @@ import './27-gigs.js';
 import * as THREE from 'three';
 import { __gs, __late, later } from './shared.js';
 import { $, MAP, PI, TEST, abs, camera, cos, hypot, max, menuShow, min, renderer, rnd, round, scene, sin, stage } from './01-core.js';
-import { night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
+import { fitSun, night, sinE, skyU, stepRain, stepWeather, sun, updateEnv, updateSky } from './02-sky.js';
 import { CULL, archOf, facMats, facVar, hsh, landMat, lmMats, pickStyle, plainMat, polyArea, polyCen, solidAt, walkable, waterMat } from './04-world.js';
 import { PROPS, composer, SIGCOL, STRM, cellDist, WIND, aoPass, bloom, shafts, bulbMat, clockMat, curbSpot, drawClock, hood, lightState, placeName, poolMat, renderFrame, renderPass, warmShaders, setPR, sigMats, streamAll, streamTick, updateWorldLights } from './05-landmarks.js';
 import { MAXC, TRAFFIC_N, TRAM_N, beamMat, carHitsPeds, carLit, carStatic, cars, collideCars, drive, spawnTraffic, spot, stepTraffic, tickSlots } from './06-cars.js';
@@ -79,7 +79,7 @@ function update(dt){
   // lighting
   __late.stepWinter?.(dt);__late.stepCustody?.(dt);stepWeather(dt);updateSky(G.time);stepRain(dt);
   __gs.envTimer+=dt;if(__gs.envTimer>3){__gs.envTimer=0;updateEnv();}
-  sun.target.position.set(camT.x,0,camT.z);sun.position.copy(skyU.uSunDir.value).multiplyScalar(700).add(sun.target.position);
+  fitSun(camT,camera);
   updateWorldLights(dt);stepInteriors(dt);doorHint();stepGuards(dt);stepCrowd(dt);
   bulbMat.emissiveIntensity=night*4;poolMat.opacity=night*.5;poolMat.visible=night>.03;
   carLit.value.set(.7+night*6,.5+night*3.5);beamMat.opacity=night*.6;
